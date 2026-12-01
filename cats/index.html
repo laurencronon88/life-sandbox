@@ -79,7 +79,7 @@
         </figcaption>
       </figure>
       <article id="aiNote" class="ainote" hidden>
-        <p class="ainote-k"><span aria-hidden="true">✦</span> Claude's note · <span id="aiDate"></span></p>
+        <p class="ainote-k"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8Z" fill="currentColor"/></svg> Claude's note · <span id="aiDate"></span></p>
         <p id="aiText"></p>
         <button type="button" class="link" id="aiFollow">Ask a follow-up →</button>
       </article>
@@ -249,6 +249,7 @@
       <p class="muted small">Gently feel and look. Pick what fits best.</p>
       <div id="chonkQuestions"></div>
       <label class="field">Ideal weight from your vet, if you know it (lb) <input name="ideal" type="number" min="3" max="30" step="0.1" inputmode="decimal" placeholder="Optional"></label>
+      <p id="chonkMsg" class="sheet-msg" role="alert"></p>
       <div class="sheet-actions">
         <button type="button" class="secondary" onclick="this.closest('dialog').close()">Cancel</button>
         <button class="primary">See where he lands</button>

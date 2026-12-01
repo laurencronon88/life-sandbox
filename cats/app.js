@@ -66,13 +66,15 @@ function lastDays(now, n) {
 
 // Browser storage, with an in-memory fallback when it is blocked.
 const memory = {};
+// The demo lives on the same site as the real app, so it keeps its data under its own names.
+const NS = window.LITTER_WATCH_PREVIEW ? 'demo:' : '';
 function load(key, fallback) {
-  try { const raw = localStorage.getItem(key); if (raw) return JSON.parse(raw); } catch { /* blocked */ }
+  try { const raw = localStorage.getItem(NS + key); if (raw) return JSON.parse(raw); } catch { /* blocked */ }
   return memory[key] ?? fallback;
 }
 function save(key, value) {
   memory[key] = value;
-  try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; }
+  try { localStorage.setItem(NS + key, JSON.stringify(value)); return true; } catch { return false; }
 }
 
 // ---------- state ----------
@@ -135,7 +137,7 @@ async function unlock(password, remember) {
 }
 function lockDevice() {
   if (!confirm('Lock the app on this device? You will need the password to open it again.')) return;
-  try { localStorage.removeItem(UNLOCK_KEY); } catch { /* blocked */ }
+  try { localStorage.removeItem(NS + UNLOCK_KEY); } catch { /* blocked */ }
   delete memory[UNLOCK_KEY];
   sessionUnlock = null;
   location.reload();
@@ -214,11 +216,43 @@ function scoreAt(cat, end, water) {
 const zone = (score) => (score == null ? 'none' : score >= 67 ? 'green' : score >= 34 ? 'yellow' : 'red');
 const ZONE_WORD = { green: 'Thriving', yellow: 'Fair', red: 'Low', none: 'Not enough data' };
 
+// ---------- icons, drawn for this app ----------
+// Each glyph is a list of [element, attributes] on a 24x24 grid, stroked in the current colour.
+const GLYPHS = {
+  paw: [['circle', { cx: 12, cy: 15.5, r: 4.2, fill: 'currentColor', stroke: 'none' }], ['circle', { cx: 6.3, cy: 10, r: 2, fill: 'currentColor', stroke: 'none' }], ['circle', { cx: 9.8, cy: 6.3, r: 2, fill: 'currentColor', stroke: 'none' }], ['circle', { cx: 14.2, cy: 6.3, r: 2, fill: 'currentColor', stroke: 'none' }], ['circle', { cx: 17.7, cy: 10, r: 2, fill: 'currentColor', stroke: 'none' }]],
+  catface: [['path', { d: 'M5 9.5 6 3.5l4 3.6q2-.6 4 0l4-3.6 1 6q.8 9-7 9.5-7.8-.5-7-9.5Z' }], ['circle', { cx: 9.5, cy: 11.5, r: 0.9, fill: 'currentColor' }], ['circle', { cx: 14.5, cy: 11.5, r: 0.9, fill: 'currentColor' }], ['path', { d: 'M10 14.6q2 1.6 4 0' }]],
+  flame: [['path', { d: 'M12 3c2 4 6 6 6 11a6 6 0 0 1-12 0c0-3 2-4.5 3-6 .5 2 1.5 3 2.5 3-.5-3-.5-6 .5-8Z' }]],
+  crown: [['path', { d: 'M4 18 5 8l4.5 4L12 6l2.5 6L19 8l1 10Z' }]],
+  yarn: [['circle', { cx: 12, cy: 12, r: 8 }], ['path', { d: 'M6 8q6 3 12 1M4.5 13q7.5 2 15-1M7 18.5q5-5.5 9-13.5' }]],
+  heart: [['path', { d: 'M12 20c-7-5-9-8.5-9-11.5a4.5 4.5 0 0 1 9-2 4.5 4.5 0 0 1 9 2c0 3-2 6.5-9 11.5Z' }]],
+  comb: [['path', { d: 'M4 8h16v4H4ZM6 12v6M9 12v6M12 12v6M15 12v6M18 12v6' }]],
+  rings: [['circle', { cx: 9, cy: 13, r: 5.5 }], ['circle', { cx: 15, cy: 13, r: 5.5 }], ['path', { d: 'M5 9 5.5 5l2.5 2.5M13 7.5 15.5 5l.5 4M11 9.5l.5-4 2 2M17.5 7.5 19 5l.5 4' }]],
+  scale: [['path', { d: 'M12 4v15M7 19h10M5 7h14M5 7l-2.5 5h5ZM19 7l-2.5 5h5Z' }]],
+  drop: [['path', { d: 'M12 3c4 6 6 9 6 12a6 6 0 0 1-12 0c0-3 2-6 6-12Z' }]],
+  trophy: [['path', { d: 'M8 4h8v5a4 4 0 0 1-8 0ZM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8M9.5 17h5' }]],
+  cake: [['path', { d: 'M5 12h14v7H5ZM5 15.5q3.5 2 7 0t7 0M8 12V9.5M12 12V9.5M16 12V9.5' }], ['circle', { cx: 8, cy: 7.5, r: 1, fill: 'currentColor' }], ['circle', { cx: 12, cy: 7.5, r: 1, fill: 'currentColor' }], ['circle', { cx: 16, cy: 7.5, r: 1, fill: 'currentColor' }]],
+  check: [['path', { d: 'M5 12.5 10 17 19 7' }]],
+  play: [['path', { d: 'M8 5.5v13l10.5-6.5Z', fill: 'currentColor' }]],
+  spark: [['path', { d: 'M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8Z', fill: 'currentColor' }]],
+};
+function icon(name, cls = 'icon') {
+  const art = svg('svg', { viewBox: '0 0 24 24', class: cls, fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' });
+  for (const [tag, attrs] of GLYPHS[name] || []) art.append(svg(tag, attrs));
+  return art;
+}
+// A milestone medal: the glyph in a ring, coloured once earned.
+function medal(name, earned = true, color = 'var(--green)') {
+  const m = el('span', `medal${earned ? ' on' : ''}`);
+  m.style.setProperty('--medal', earned ? color : 'var(--muted)');
+  m.append(icon(name, 'medal-glyph'));
+  return m;
+}
+
 // ---------- little interactions ----------
 const introduced = new Set(); // cats whose ring and score have already animated in
 const BOOP_KEY = 'litter-watch-boops'; // { [day]: { [cat name]: count } }
 const boopsToday = (cat) => (load(BOOP_KEY, {})[isoDay(new Date())] || {})[cat.name] || 0;
-const boopText = (n, cat) => (n ? `💕 ${plural(n, 'boop')} today` : `Tap ${cat.name}'s face to boop him`);
+const boopText = (n, cat) => (n ? `${plural(n, 'boop')} today` : `Tap ${cat.name}'s face to boop him`);
 function boop(cat, box) {
   const all = load(BOOP_KEY, {});
   const today = isoDay(new Date());
@@ -232,7 +266,8 @@ function boop(cat, box) {
   void box.offsetWidth; // restart the wiggle
   box.classList.add('booped');
   for (let i = 0; i < 6; i++) {
-    const heart = el('i', 'heart', ['💚', '🧡', '💕', '✨'][i % 4]);
+    const heart = el('i', 'heart', icon('heart', 'heart-glyph'));
+    heart.style.color = ['#22e06b', '#f3d9b1', '#ff8fb1', '#ffd23f'][i % 4];
     heart.style.left = `${25 + Math.random() * 50}%`;
     heart.style.animationDelay = `${i * 0.07}s`;
     heart.style.setProperty('--drift', `${Math.round((Math.random() - 0.5) * 70)}px`);
@@ -356,18 +391,18 @@ function dayGoals(cat, date, score) {
 const PROGRESS_KEY = 'litter-watch-progress'; // { [cat name]: { happy: [days], milestones: { id: day } } }
 const LEVELS = [[0, 'Kitten'], [100, 'Tabby'], [250, 'House Panther'], [500, 'Couch Lion'], [900, 'Purr Royalty'], [1500, 'Legendary Loaf']];
 const MILESTONES = [
-  { id: 'first-purr', icon: '🐾', name: 'First Purr', how: 'Log anything for him' },
-  { id: 'happy-cat', icon: '😺', name: 'Happy Cat', how: 'Hit all three goals in one day' },
-  { id: 'on-a-roll', icon: '🔥', name: 'On a Roll', how: '3 Happy Cat days in a row' },
-  { id: 'happy-week', icon: '👑', name: 'Happy Week', how: '7 Happy Cat days in a row' },
-  { id: 'zoomies', icon: '🧶', name: 'Zoomies Certified', how: '60 minutes of play in a week' },
-  { id: 'snuggle-bug', icon: '💕', name: 'Snuggle Bug', how: 'Cuddles on 5 days of a week' },
-  { id: 'spa-day', icon: '🛁', name: 'Spa Day Regular', how: 'Brushed 3 times in a week' },
-  { id: 'best-buds', icon: '🤝', name: 'Best Buds', how: 'Both boys are Happy Cats on the same day' },
-  { id: 'steady-paws', icon: '⚖️', name: 'Steady Paws', how: 'Weight steady for a month', fromData: true },
-  { id: 'hydration-hero', icon: '💧', name: 'Hydration Hero', how: 'A week of normal water drinking', fromData: true },
-  { id: 'century-club', icon: '🏆', name: 'Century Club', how: '100 litter box visits on record', fromData: true },
-  { id: 'birthday-boy', icon: '🎂', name: 'Birthday Boy', how: 'Open the app on his birthday (add it in the Whisker app)' },
+  { id: 'first-purr', icon: 'paw', color: '#f3d9b1', name: 'First Purr', how: 'Log anything for him' },
+  { id: 'happy-cat', icon: 'catface', color: '#22e06b', name: 'Happy Cat', how: 'Hit all three goals in one day' },
+  { id: 'on-a-roll', icon: 'flame', color: '#ff9b3f', name: 'On a Roll', how: '3 Happy Cat days in a row' },
+  { id: 'happy-week', icon: 'crown', color: '#ffd23f', name: 'Happy Week', how: '7 Happy Cat days in a row' },
+  { id: 'zoomies', icon: 'yarn', color: '#ff7a45', name: 'Zoomies Certified', how: '60 minutes of play in a week' },
+  { id: 'snuggle-bug', icon: 'heart', color: '#ff8fb1', name: 'Snuggle Bug', how: 'Cuddles on 5 days of a week' },
+  { id: 'spa-day', icon: 'comb', color: '#a98bff', name: 'Spa Day Regular', how: 'Brushed 3 times in a week' },
+  { id: 'best-buds', icon: 'rings', color: '#36d1c4', name: 'Best Buds', how: 'Both boys are Happy Cats on the same day' },
+  { id: 'steady-paws', icon: 'scale', color: '#c6e23f', name: 'Steady Paws', how: 'Weight steady for a month', fromData: true },
+  { id: 'hydration-hero', icon: 'drop', color: '#4aa8ff', name: 'Hydration Hero', how: 'A week of normal water drinking', fromData: true },
+  { id: 'century-club', icon: 'trophy', color: '#ffd23f', name: 'Century Club', how: '100 litter box visits on record', fromData: true },
+  { id: 'birthday-boy', icon: 'cake', color: '#ff8fb1', name: 'Birthday Boy', how: 'Open the app on his birthday (add it in the Whisker app)' },
 ];
 const levelFor = (points) => {
   let i = 0;
@@ -415,7 +450,7 @@ function updateProgress(m) {
     if (cat.goals.happy && !sample && !mine.happy.includes(today)) {
       mine.happy.push(today);
       changed = true;
-      if (!firstRun) celebrations.push({ icon: '😺', title: `${cat.name} is a Happy Cat today!`, text: 'Play, snuggles and feeling good. Purrfect.' });
+      if (!firstRun) celebrations.push({ icon: 'catface', color: '#22e06b', title: `${cat.name} is a Happy Cat today!`, text: 'Play, snuggles and feeling good. Purrfect.' });
     }
     const checks = milestoneChecks(cat, m);
     for (const ms of MILESTONES) {
@@ -423,7 +458,7 @@ function updateProgress(m) {
       if (sample && (ms.fromData || ms.id !== 'first-purr' && ms.id !== 'zoomies' && ms.id !== 'snuggle-bug' && ms.id !== 'spa-day')) continue;
       mine.milestones[ms.id] = today;
       changed = true;
-      if (!firstRun) celebrations.push({ icon: ms.icon, title: `${cat.name} unlocked ${ms.name}!`, text: ms.how });
+      if (!firstRun) celebrations.push({ icon: ms.icon, color: ms.color, title: `${cat.name} unlocked ${ms.name}!`, text: ms.how });
     }
     const loggedDays = {};
     for (const e of cat.logs) {
@@ -445,14 +480,16 @@ function showCelebration() {
   const box = $('celebrate');
   if (!celebrations.length || !box.hidden) return;
   const c = celebrations.shift();
-  const paws = [...Array(14)].map((_, i) => {
-    const p = el('i', 'confetti', ['🐾', '✨', '💚', '🐟'][i % 4]);
+  const bits = [...Array(18)].map((_, i) => {
+    const p = el('i', `confetti ${['dot', 'bar', 'paw'][i % 3]}`);
+    if (i % 3 === 2) p.append(icon('paw', 'confetti-paw'));
     p.style.left = `${5 + Math.random() * 90}%`;
     p.style.animationDelay = `${Math.random() * 0.5}s`;
-    p.style.fontSize = `${16 + Math.random() * 16}px`;
+    p.style.color = ['#22e06b', '#f3d9b1', '#ffd23f', '#ff8fb1', '#4aa8ff'][i % 5];
     return p;
   });
-  box.replaceChildren(...paws, el('div', 'celebrate-card', el('span', 'celebrate-icon', c.icon), el('b', '', c.title), el('p', '', c.text), el('small', '', 'Tap to continue')));
+  const art = c.cat ? c.cat : medal(c.icon, true, c.color);
+  box.replaceChildren(...bits, el('div', 'celebrate-card', el('span', 'celebrate-icon', art), el('b', '', c.title), el('p', '', c.text), el('small', '', 'Tap to continue')));
   box.hidden = false;
   const close = () => { box.hidden = true; box.onclick = null; clearTimeout(box.timer); setTimeout(showCelebration, 250); };
   box.onclick = close;
@@ -765,7 +802,7 @@ function catCard(cat, m) {
     countUp(num, w.score, '%');
   }
   const g = cat.goals;
-  const goal = (label, done, text) => el('span', `goal${done ? ' done' : ''}`, el('i', '', done ? '✓' : ''), el('span', '', label), el('small', '', text));
+  const goal = (label, done, text) => el('span', `goal${done ? ' done' : ''}`, el('i', '', done ? icon('check') : ''), el('span', '', label), el('small', '', text));
   const lv = cat.level;
   const bar = el('span', 'lvbar', el('i'));
   bar.firstChild.style.width = `${Math.round(lv.progress * 100)}%`;
@@ -781,7 +818,7 @@ function catCard(cat, m) {
     el('small', '', lv.next ? `${lv.next.at - lv.points} purr points to ${lv.next.title}` : `${lv.points} purr points`)));
   card.append(el('div', `happy${g.happy ? ' won' : ''}`,
     el('div', 'happy-head',
-      el('span', 'happy-title', g.happy ? `${cat.name} is a Happy Cat today 🐾` : 'Happy Cat goals'),
+      el('span', 'happy-title', g.happy ? `${cat.name} is a Happy Cat today` : 'Happy Cat goals'),
       cat.streak ? el('span', 'streak', `${plural(cat.streak, 'day')} streak`) : el('span', 'streak dim', `${cat.happyWeek}/7 this week`)),
     el('div', 'goals',
       goal('Zoomies', g.play >= PLAY_GOAL, `${Math.min(g.play, PLAY_GOAL)}/${PLAY_GOAL} min play`),
@@ -789,7 +826,7 @@ function catCard(cat, m) {
       goal('Feeling good', g.well, cat.wellness.score == null ? 'wellness –' : `wellness ${cat.wellness.score}%`)),
     cat.treatsToday ? el('p', 'treatnote', `${plural(cat.treatsToday, 'treat')} today${cat.treatsToday > 5 ? '. That is plenty: treats should stay under about a tenth of his food' : ''}`) : null,
     el('div', 'quicklog',
-      button('mini play-btn', '▶ Play mode', () => openPlay(cat.id)),
+      (() => { const b = button('mini play-btn', '', () => openPlay(cat.id)); b.append(icon('play'), 'Play mode'); return b; })(),
       button('mini', '+ Zoomies', () => openLog(cat.id, 'play')),
       button('mini', '+ Snuggles', () => openLog(cat.id, 'cuddle')),
       button('mini', '+ Treat', () => openLog(cat.id, 'treat')),
@@ -976,7 +1013,7 @@ function renderTrends(m) {
     $('badgeSummary').textContent = `Level ${lv.n}, ${lv.title}: ${lv.points} purr points${lv.next ? `, ${lv.next.at - lv.points} to ${lv.next.title}` : ''}. ${earned} of ${MILESTONES.length} milestones unlocked. ${cat.streak ? `${plural(cat.streak, 'day')} Happy Cat streak.` : `${cat.happyWeek} Happy Cat ${cat.happyWeek === 1 ? 'day' : 'days'} this week.`}`;
     $('badges').replaceChildren(...MILESTONES.map((ms) => {
       const on = cat.unlocked[ms.id];
-      return el('div', `badge-card${on ? ' earned' : ''}`, el('span', 'medal', ms.icon), el('b', '', ms.name),
+      return el('div', `badge-card${on ? ' earned' : ''}`, medal(ms.icon, Boolean(on), ms.color), el('b', '', ms.name),
         el('small', '', on ? `Unlocked ${dayName(fromDay(on)).replace(/^(Today|Yesterday)$/, (w) => w.toLowerCase())}` : ms.how));
     }));
     renderChonk(cat);
@@ -1033,12 +1070,22 @@ function openChonk(cat) {
   $('chonkQuestions').replaceChildren(...CHONK_QUESTIONS.map((q) => el('fieldset', 'chonk-q',
     el('legend', '', q.q.replace('his', cat.gender === 'female' ? 'her' : 'his').replace('His', cat.gender === 'female' ? 'Her' : 'His')),
     ...q.options.map(([value, label]) => {
-      const input = el('input'); input.type = 'radio'; input.name = q.name; input.value = value; input.required = true;
+      const input = el('input'); input.type = 'radio'; input.name = q.name; input.value = value;
       return el('label', 'chip radio', input, label);
     }))));
   form.elements.ideal.value = load(CHONK_KEY, {})[cat.name]?.vet ? load(CHONK_KEY, {})[cat.name].ideal : '';
+  form.noValidate = true;
+  $('chonkMsg').textContent = '';
+  form.onchange = () => form.querySelectorAll('.chonk-q.missing').forEach((f) => { if (f.querySelector('input:checked')) f.classList.remove('missing'); });
   form.onsubmit = (e) => {
     e.preventDefault();
+    const missing = CHONK_QUESTIONS.filter((q) => !form.elements[q.name].value);
+    if (missing.length) {
+      form.querySelectorAll('.chonk-q').forEach((f, i) => f.classList.toggle('missing', !form.elements[CHONK_QUESTIONS[i].name].value));
+      $('chonkMsg').textContent = `Pick an answer for ${missing.length === 1 ? 'the highlighted question' : 'each highlighted question'}.`;
+      form.querySelector('.chonk-q.missing')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      return;
+    }
     const scores = CHONK_QUESTIONS.map((q) => Number(form.elements[q.name].value));
     const bcs = Math.max(1, Math.min(9, Math.round(scores.reduce((a, b) => a + b, 0) / scores.length)));
     const vetIdeal = parseFloat(form.elements.ideal.value);
@@ -1049,7 +1096,9 @@ function openChonk(cat) {
     save(CHONK_KEY, all);
     $('chonkSheet').close();
     const tier = chonkTier(bcs);
-    celebrations.push({ icon: '⚖️', title: `${cat.name} is ${tierName(tier, cat)}!`, text: tier.id === 'fine' ? 'Right in the ideal range. Purrfect.' : `Body condition score ${bcs} of 9. ${tier.id === 'noodle' ? 'A little lean: mention it to your vet.' : 'Play and measured meals help; ask your vet about his ideal weight.'}` });
+    const tierArt = chonkCat(CHONK_TIERS.indexOf(tier));
+    tierArt.style.color = tier.color;
+    celebrations.push({ cat: tierArt, title: `${cat.name} is ${tierName(tier, cat)}!`, text: tier.id === 'fine' ? 'Right in the ideal range. Purrfect.' : `Body condition score ${bcs} of 9. ${tier.id === 'noodle' ? 'A little lean: mention it to your vet.' : 'Play and measured meals help; ask your vet about his ideal weight.'}` });
     render();
   };
   $('chonkSheet').showModal();
@@ -1175,7 +1224,7 @@ function renderDevices() {
         card.append(el('p', 'label', "Today's schedule"), el('div', 'slots', ...slots.map((slot) => el('span',
           `slot${slot.skipped ? ' skipped' : slot.served ? ' served' : slot === next ? ' next' : ''}`,
           el('b', '', timeFmt.format(slot.at)),
-          el('small', '', slot.skipped ? 'skipped' : slot.served ? '✓ served' : slot === next ? 'next' : slot.past ? '' : 'later'),
+          el('small', '', slot.skipped ? 'skipped' : slot.served ? 'served' : slot === next ? 'next' : slot.past ? '' : 'later'),
           slot.portions != null ? el('small', '', plural(slot.portions, 'portion')) : null))));
       }
       if (d.camera) card.append(el('p', 'muted small appnote', 'Live video, photos, feeding now and schedule changes: open the PETLIBRO app.'));
@@ -1195,8 +1244,49 @@ function renderDevices() {
 }
 
 // ---------- Play mode: a chase game on the screen that logs the Zoomies ----------
-const TOYS = { mouse: '🐭', bug: '🐞', fish: '🐟', feather: '🪶' };
-const play = { cat: 'all', toy: 'mouse', start: 0, catches: 0, raf: 0, x: 0, y: 0, tx: 0, ty: 0, speed: 0, pauseUntil: 0, angle: 0, wake: null, audio: null, shownSecond: -1 };
+const TOYS = { dot: 'Dot', mouse: 'Mouse', bug: 'Bug', feather: 'Feather' };
+function drawToy(ctx, toy, s, now) {
+  ctx.lineCap = 'round';
+  if (toy === 'dot') {
+    // a laser-pointer style dot with a soft glow
+    const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, 26 * s);
+    glow.addColorStop(0, 'rgba(255,60,60,1)'); glow.addColorStop(0.35, 'rgba(255,40,40,0.55)'); glow.addColorStop(1, 'rgba(255,0,0,0)');
+    ctx.fillStyle = glow; ctx.beginPath(); ctx.arc(0, 0, 26 * s, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fff2f2'; ctx.beginPath(); ctx.arc(0, 0, 4 * s, 0, Math.PI * 2); ctx.fill();
+    return;
+  }
+  if (toy === 'mouse') {
+    ctx.strokeStyle = '#b9b2a8'; ctx.lineWidth = 3 * s;
+    ctx.beginPath(); ctx.moveTo(-24 * s, 0); ctx.quadraticCurveTo(-44 * s, Math.sin(now / 90) * 14 * s, -58 * s, 4 * s); ctx.stroke();
+    ctx.fillStyle = '#9d968c'; ctx.beginPath(); ctx.ellipse(0, 0, 26 * s, 15 * s, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(24 * s, 0, 12 * s, 10 * s, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#f4a7b9';
+    for (const y of [-11, 11]) { ctx.beginPath(); ctx.arc(18 * s, y * s, 6.5 * s, 0, Math.PI * 2); ctx.fill(); }
+    ctx.fillStyle = '#1a1a1a'; ctx.beginPath(); ctx.arc(29 * s, -4 * s, 2 * s, 0, Math.PI * 2); ctx.arc(29 * s, 4 * s, 2 * s, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#f4a7b9'; ctx.beginPath(); ctx.arc(36 * s, 0, 2.6 * s, 0, Math.PI * 2); ctx.fill();
+    return;
+  }
+  if (toy === 'bug') {
+    ctx.strokeStyle = '#1a1a1a'; ctx.lineWidth = 2.5 * s;
+    const step = Math.sin(now / 50) * 4 * s;
+    for (const x of [-10, 0, 10]) for (const side of [-1, 1]) {
+      ctx.beginPath(); ctx.moveTo(x * s, side * 12 * s); ctx.lineTo(x * s + (x === 0 ? step : -step), side * 24 * s); ctx.stroke();
+    }
+    ctx.fillStyle = '#e8322f'; ctx.beginPath(); ctx.arc(0, 0, 18 * s, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#1a1a1a'; ctx.beginPath(); ctx.arc(19 * s, 0, 8 * s, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#1a1a1a'; ctx.beginPath(); ctx.moveTo(-18 * s, 0); ctx.lineTo(16 * s, 0); ctx.stroke();
+    for (const [x, y] of [[-8, -8], [-8, 8], [4, -10], [4, 10], [-2, 0]]) { ctx.beginPath(); ctx.arc(x * s, y * s, 3.2 * s, 0, Math.PI * 2); ctx.fill(); }
+    return;
+  }
+  // feather
+  ctx.rotate(Math.sin(now / 120) * 0.35);
+  ctx.fillStyle = '#36d1c4';
+  ctx.beginPath(); ctx.moveTo(-40 * s, 0); ctx.quadraticCurveTo(-5 * s, -22 * s, 36 * s, -2 * s); ctx.quadraticCurveTo(-5 * s, 18 * s, -40 * s, 0); ctx.fill();
+  ctx.strokeStyle = '#f3d9b1'; ctx.lineWidth = 2 * s;
+  for (const x of [-25, -12, 1, 14]) { ctx.beginPath(); ctx.moveTo(x * s, 0); ctx.lineTo((x + 7) * s, -10 * s); ctx.moveTo(x * s, 0); ctx.lineTo((x + 7) * s, 9 * s); ctx.stroke(); }
+  ctx.strokeStyle = '#f6f2ea'; ctx.lineWidth = 2.5 * s; ctx.beginPath(); ctx.moveTo(-52 * s, 2 * s); ctx.lineTo(34 * s, -1 * s); ctx.stroke();
+}
+const play = { cat: 'all', toy: 'dot', start: 0, catches: 0, raf: 0, x: 0, y: 0, tx: 0, ty: 0, speed: 0, pauseUntil: 0, angle: 0, wake: null, audio: null, shownSecond: -1 };
 function sizeCanvas() {
   const cv = $('playCanvas');
   const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -1244,14 +1334,13 @@ function playFrame(now) {
   ctx.clearRect(0, 0, cv.width, cv.height);
   ctx.save();
   ctx.translate(play.x, play.y);
-  ctx.fillStyle = 'rgba(0,0,0,0.35)';
-  ctx.beginPath(); ctx.ellipse(0, 26 * scale, 26 * scale, 7 * scale, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.rotate(wiggle);
-  if (Math.cos(play.angle) > 0) ctx.scale(-1, 1); // face the way it runs
-  ctx.font = `${60 * scale}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
-  ctx.fillStyle = '#fff';
-  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(TOYS[play.toy], 0, 0);
+  if (play.toy !== 'dot') {
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.beginPath(); ctx.ellipse(0, 28 * scale, 28 * scale, 7 * scale, 0, 0, Math.PI * 2); ctx.fill();
+  }
+  if (play.toy === 'mouse' || play.toy === 'bug') ctx.rotate(play.angle); // face the way it runs
+  ctx.rotate(wiggle * (play.toy === 'dot' ? 0 : 0.6));
+  drawToy(ctx, play.toy, scale, now);
   ctx.restore();
   const secs = Math.floor((Date.now() - play.start) / 1000);
   if (secs !== play.shownSecond) {
@@ -1266,9 +1355,8 @@ async function openPlay(catId = 'all') {
   play.start = Date.now();
   play.shownSecond = -1;
   $('playCatches').textContent = '0 catches';
-  $('playToys').replaceChildren(...Object.entries(TOYS).map(([k, icon]) => {
-    const b = button(`toy${k === play.toy ? ' on' : ''}`, icon, () => { play.toy = k; $('playToys').querySelectorAll('.toy').forEach((t) => t.classList.toggle('on', t === b)); });
-    b.setAttribute('aria-label', k);
+  $('playToys').replaceChildren(...Object.entries(TOYS).map(([k, label]) => {
+    const b = button(`toy${k === play.toy ? ' on' : ''}`, label, () => { play.toy = k; $('playToys').querySelectorAll('.toy').forEach((t) => t.classList.toggle('on', t === b)); });
     return b;
   }));
   const who = data.cats.find((c) => c.id === catId);
@@ -1292,7 +1380,7 @@ function closePlay(logIt) {
   if (minutes < 1) { toast('Under a minute, so nothing was logged.'); return; }
   const who = data.cats.find((c) => c.id === play.cat);
   const entry = { id: crypto.randomUUID(), t: new Date().toISOString(), cat: play.cat, kind: 'play', minutes,
-    note: `Play mode: ${plural(play.catches, 'catch').replace('catchs', 'catches')} of the ${play.toy}` };
+    note: `Play mode: ${plural(play.catches, 'catch').replace('catchs', 'catches')} of the ${TOYS[play.toy].toLowerCase()}` };
   if (who) entry.name = who.name;
   saveLog([...logItems(), entry]);
   toast(`Logged: ${logText(entry, who ? who.name : 'both boys')}`);
@@ -1486,7 +1574,8 @@ How to answer:
 - You are not a vet and do not diagnose. Say when a vet visit makes sense.
 - Tell the owner to call a vet or emergency clinic right away for: a male cat straining in the litter box, crying while trying to pee, or producing little or no urine (a urinary blockage can be fatal within a day or two); no eating for more than a day; trouble breathing; repeated vomiting; collapse or hiding with lethargy.
 - When the owner says something happened ("Wylie played 20 minutes", "gave them treats"), log it with log_activity and say what you logged. Set reminders with add_reminder when asked or when they agree to one. Do not log things they did not tell you about.
-- If the data is marked as sample data, say that the numbers are samples until their devices are connected.`,
+- If the data is marked as sample data, say that the numbers are samples until their devices are connected.
+- Do not use emoji.`,
     },
     { type: 'text', text: `Current data:\n${JSON.stringify(snapshot(m))}` },
   ];
@@ -1633,7 +1722,7 @@ $('keyForm').addEventListener('submit', (e) => {
 });
 $('forgetKey').addEventListener('click', () => {
   if (!confirm('Forget the API key on this device?')) return;
-  try { localStorage.removeItem(KEY_KEY); } catch { /* blocked */ }
+  try { localStorage.removeItem(NS + KEY_KEY); } catch { /* blocked */ }
   delete memory[KEY_KEY];
   chat = []; chatView = [];
   render();
