@@ -12,8 +12,8 @@ from attribution import iso
 
 random.seed(7)
 now = datetime.now(timezone.utc).replace(microsecond=0)
-cats = [{"id": "c0ffee01", "name": "Miso", "weight": 10.3},
-        {"id": "c0ffee02", "name": "Juniper", "weight": 10.8}]
+cats = [{"id": "c0ffee01", "name": "Miso", "weight": 10.3, "gender": "male"},
+        {"id": "c0ffee02", "name": "Juniper", "weight": 10.8, "gender": "male"}]
 robot_weights, histories = [], {c["id"]: [] for c in cats}
 for day in range(40):
     for cat in cats:

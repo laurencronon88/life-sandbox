@@ -1,47 +1,82 @@
-// Where the collector publishes live data (a branch of this repo). If it is
-// not there yet, the page shows the bundled sample so the layout is visible.
+'use strict';
+
+// Live data, published by the collector to a branch of this repo. If it is not
+// there yet, the app falls back to the bundled sample so the layout is visible.
 const LIVE_URL = 'https://raw.githubusercontent.com/laurencronon88/life-sandbox/litter-watch-data/visits.json';
 const SAMPLE_URL = 'data/sample.json';
 const STALE_MINUTES = 90;
-const KEY = 'litter-watch-corrections';
+const FIX_KEY = 'litter-watch-corrections';
+const CARE_KEY = 'litter-watch-care';
+const DAY = 864e5;
+const TABS = ['today', 'trends', 'care', 'devices'];
+const REPEATS = { 1: 'monthly', 3: 'every 3 months', 6: 'every 6 months', 12: 'yearly' };
 
+// ---------- helpers ----------
 const $ = (id) => document.getElementById(id);
-const el = (tag, cls, text) => {
+function el(tag, cls, ...kids) {
   const node = document.createElement(tag);
   if (cls) node.className = cls;
-  if (text != null) node.textContent = text;
+  for (const kid of kids) if (kid != null && kid !== false) node.append(typeof kid === 'object' ? kid : String(kid));
   return node;
-};
-const dayKey = (d) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+}
+function svg(tag, attrs = {}) {
+  const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  return node;
+}
+function button(cls, label, onClick) {
+  const b = el('button', cls, label);
+  b.type = 'button';
+  b.addEventListener('click', onClick);
+  return b;
+}
+const pad = (n) => String(n).padStart(2, '0');
+const isoDay = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const fromDay = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const timeFmt = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' });
-const dayFmt = new Intl.DateTimeFormat([], { weekday: 'long', month: 'short', day: 'numeric' });
+const dayFmt = new Intl.DateTimeFormat([], { weekday: 'short', month: 'short', day: 'numeric' });
+const dateFmt = new Intl.DateTimeFormat([], { year: 'numeric', month: 'short', day: 'numeric' });
+const monthDay = new Intl.DateTimeFormat([], { month: 'short', day: 'numeric' });
+const shortDate = (d) => `${d.getMonth() + 1}/${d.getDate()}`;
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const median = (xs) => { const a = [...xs].sort((x, y) => x - y); const h = a.length >> 1; return a.length % 2 ? a[h] : (a[h - 1] + a[h]) / 2; };
 
-let data = null;
-let shown = 60;
-
-function corrections() {
-  try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; }
-}
-function saveCorrection(t, catId) {
-  const all = corrections();
-  if (catId === undefined) delete all[t]; else all[t] = catId;
-  try { localStorage.setItem(KEY, JSON.stringify(all)); } catch { /* private mode */ }
-}
-
-function ago(date) {
+function ago(date, precise = false) {
   const mins = Math.max(0, Math.round((Date.now() - date) / 60000));
   if (mins < 1) return 'just now';
   if (mins < 60) return `${mins}m ago`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h ${mins % 60}m ago`;
-  return `${Math.floor(hours / 24)}d ${hours % 24}h ago`;
+  const h = Math.floor(mins / 60);
+  if (h < 24) return precise && mins % 60 ? `${h}h ${mins % 60}m ago` : `${h}h ago`;
+  const d = Math.floor(h / 24);
+  return precise && h % 24 ? `${d}d ${h % 24}h ago` : `${d}d ago`;
+}
+function dayName(date) {
+  const k = isoDay(date);
+  if (k === isoDay(new Date())) return 'Today';
+  if (k === isoDay(new Date(Date.now() - DAY))) return 'Yesterday';
+  return dayFmt.format(date);
+}
+function lastDays(now, n) {
+  return [...Array(n)].map((_, i) => { const d = new Date(now); d.setDate(d.getDate() - (n - 1 - i)); return d; });
 }
 
-async function load() {
-  if (window.LITTER_WATCH_PREVIEW) {  // single-file preview with built-in sample data
-    data = window.LITTER_WATCH_PREVIEW;
-    return render();
-  }
+// Browser storage, with an in-memory fallback when it is blocked.
+const memory = {};
+function load(key, fallback) {
+  try { const raw = localStorage.getItem(key); if (raw) return JSON.parse(raw); } catch { /* blocked */ }
+  return memory[key] ?? fallback;
+}
+function save(key, value) {
+  memory[key] = value;
+  try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; }
+}
+
+// ---------- state ----------
+let data = null;
+const view = { tab: 'today', cat: null, shown: 40, allEvents: false };
+
+async function loadData() {
+  if (window.LITTER_WATCH_PREVIEW) { data = window.LITTER_WATCH_PREVIEW; return render(); }
   const custom = new URLSearchParams(location.search).get('data');
   for (const [url, demo] of [[custom || LIVE_URL, false], [SAMPLE_URL, true]]) {
     try {
@@ -52,268 +87,440 @@ async function load() {
       return render();
     } catch { /* try the next source */ }
   }
-  $('updated').textContent = 'Could not load any visit data.';
+  if (!data) $('headline').textContent = 'Could not load any data';
 }
 
-function render() {
-  const fixes = corrections();
-  const cats = data.cats.map((c, i) => ({ ...c, color: `var(--c${i % 4})` }));
+// ---------- model: everything the screens show, worked out once ----------
+function careItems() { return load(CARE_KEY, []); }
+
+function waterSummary(feeding, now) {
+  const fountains = feeding.devices.filter((d) => d.kind === 'fountain');
+  if (!fountains.length) return null;
+  const ids = new Set(fountains.map((d) => d.id));
+  const today = isoDay(now);
+  const days = Object.entries(feeding.daily).map(([date, devs]) => ({
+    date, ml: Object.entries(devs).reduce((sum, [id, t]) => sum + (ids.has(id) ? t.water_ml || 0 : 0), 0),
+  }));
+  const full = days.filter((d) => d.date < today);
+  const prior = full.slice(-8, -1);
+  const usual = prior.length >= 4 ? Math.round(prior.reduce((s, d) => s + d.ml, 0) / prior.length) : null;
+  const last = full[full.length - 1];
+  let change = null;
+  if (usual && last) change = last.ml >= usual * 1.5 ? 'up' : last.ml <= usual * 0.6 ? 'down' : null;
+  return { days, usual, last, change, todayMl: fountains.reduce((s, d) => s + (d.water_ml_today || 0), 0) };
+}
+
+function model() {
+  const now = new Date();
+  const today = isoDay(now);
+  const fixes = load(FIX_KEY, {});
+  const cats = data.cats.map((c, i) => ({ ...c, color: `var(--c${i % 4})`, flags: [] }));
   const byId = Object.fromEntries(cats.map((c) => [c.id, c]));
   const visits = data.visits.map((v) => {
     const fixed = v.t in fixes;
-    const catId = fixed ? fixes[v.t] : v.cat_id;
-    return { ...v, when: new Date(v.t), cat: byId[catId] || null, fixed, guess: !fixed && !v.confident };
+    return { ...v, when: new Date(v.t), cat: byId[fixed ? fixes[v.t] : v.cat_id] || null, fixed, guess: !fixed && !v.confident };
   });
-  const now = new Date();
-  const updated = new Date(data.updated);
+  const flags = [];
+  const add = (cat, text) => { const f = { cat, text }; flags.push(f); if (cat) cat.flags.push(f); };
 
-  $('updated').textContent = `Updated ${ago(updated)} · ${timeFmt.format(updated)}`;
-  const banner = $('banner');
-  const names = { whisker: 'Litter-Robot', petlibro: 'feeders and fountain' };
-  const late = Object.entries(data.sources || { whisker: data.updated })
-    .filter(([, at]) => (now - new Date(at)) / 60000 > STALE_MINUTES)
-    .map(([key, at]) => `${names[key] || key} (last update ${dayFmt.format(new Date(at))}, ${timeFmt.format(new Date(at))})`);
-  banner.hidden = !(data.note || data.demo || late.length);
-  banner.textContent = data.note ? data.note : data.demo
-    ? 'Sample data. Your own cats appear here once the collector has run with your logins (see the README).'
-    : `Out of date: ${late.join('; ')}.`;
-
-  $('robot').replaceChildren(...data.robots.flatMap((r) => [
-    el('span', 'chip', `${r.name}: ${r.online ? r.status : 'offline'}`),
-    el('span', 'chip', `Litter ${r.litter_level}%`),
-    el('span', 'chip', `Drawer ${r.waste_drawer_level}% full`),
-  ]));
-
-  // Cat cards
-  const health = [];
-  const median = (xs) => { const a = [...xs].sort((x, y) => x - y); return a[Math.floor(a.length / 2)]; };
-  const today = dayKey(now);
-  const weekAgo = now - 7 * 864e5;
-  $('cats').replaceChildren(...cats.map((cat) => {
+  const midnight = new Date(now); midnight.setHours(0, 0, 0, 0);
+  for (const cat of cats) {
     const mine = visits.filter((v) => v.cat === cat);
-    const last = mine[0];
-    const todayCount = mine.filter((v) => dayKey(v.when) === today).length;
-    const perDay = mine.filter((v) => v.when >= weekAgo && dayKey(v.when) !== today).length / 7;
-    const card = el('article', 'cat');
-    card.style.setProperty('--cat', cat.color);
-    card.append(el('h3', '', cat.name));
-    card.append(el('p', 'ago', last ? ago(last.when) : 'No visits yet'));
-    if (last) card.append(el('p', 'muted small', `Last visit ${dayKey(last.when) === today ? 'today' : dayFmt.format(last.when)} at ${timeFmt.format(last.when)}${last.guess ? ' (best guess)' : ''}`));
-    const dl = el('dl');
-    for (const [k, v] of [['Today', todayCount], ['Daily average', perDay.toFixed(1)], ['Typical weight', cat.typical_weight ? `${cat.typical_weight} lb` : '–']]) {
-      const cell = el('div'); cell.append(el('dt', '', k), el('dd', '', v)); dl.append(cell);
-    }
-    card.append(dl);
-    if (last && now - last.when > 24 * 36e5) health.push(`${cat.name} has no litter box visit recorded in over 24 hours.`);
-    else if (perDay >= 1 && todayCount >= Math.max(perDay * 2, perDay + 3)) health.push(`${cat.name} has used the litter box ${todayCount} times today, about double the usual ${perDay.toFixed(1)}.`);
-    // Weight trend: this week against about a month ago, using only visits we are sure of.
     const sure = mine.filter((v) => !v.guess);
-    const recent = sure.filter((v) => now - v.when < 7 * 864e5).map((v) => v.weight);
-    const before = sure.filter((v) => now - v.when > 21 * 864e5 && now - v.when < 35 * 864e5).map((v) => v.weight);
-    if (recent.length >= 5 && before.length >= 5) {
-      const change = (median(recent) - median(before)) / median(before);
-      if (Math.abs(change) >= 0.05) health.push(`${cat.name}'s weight is ${change < 0 ? 'down' : 'up'} ${Math.abs(change * 100).toFixed(0)}% in about a month (${median(before).toFixed(1)} to ${median(recent).toFixed(1)} lb).`);
-    }
-    return card;
-  }));
-
-  // 14-day chart
-  const days = [...Array(14)].map((_, i) => { const d = new Date(now); d.setDate(d.getDate() - (13 - i)); return d; });
-  const series = [...cats, { id: null, name: 'Unassigned', color: 'var(--unknown)' }];
-  const counts = days.map((d) => series.map((s) => visits.filter((v) => dayKey(v.when) === dayKey(d) && (v.cat ? v.cat.id : null) === s.id).length));
-  const max = Math.max(1, ...counts.map((c) => c.reduce((a, b) => a + b, 0)));
-  $('chart').replaceChildren(...days.map((d, i) => {
-    const col = el('div', 'day');
-    const total = counts[i].reduce((a, b) => a + b, 0);
-    const stack = el('div', 'stack');
-    counts[i].forEach((n, s) => {
-      if (!n) return;
-      const bar = el('i');
-      bar.style.height = `${(n / max) * 92}px`;
-      bar.style.setProperty('--cat', series[s].color);
-      bar.title = `${series[s].name}: ${n}`;
-      stack.append(bar);
+    const recent = sure.filter((v) => now - v.when < 7 * DAY).map((v) => v.weight);
+    const before = sure.filter((v) => now - v.when > 21 * DAY && now - v.when < 35 * DAY).map((v) => v.weight);
+    Object.assign(cat, {
+      visits: mine,
+      last: mine[0],
+      today: mine.filter((v) => isoDay(v.when) === today).length,
+      perDay: mine.filter((v) => v.when >= midnight - 7 * DAY && v.when < midnight).length / 7,
+      weightNow: recent.length ? median(recent) : cat.typical_weight,
+      weightThisWeek: recent.length > 0,
+      weightBefore: before.length >= 5 ? median(before) : null,
     });
-    col.append(el('b', '', total || ''), stack, el('span', '', `${d.getMonth() + 1}/${d.getDate()}`));
-    return col;
-  }));
-  $('legend').replaceChildren(...series.filter((s, i) => s.id || counts.some((c) => c[i])).map((s) => {
-    const item = el('span');
-    const dot = el('i', 'dot'); dot.style.setProperty('--cat', s.color);
-    item.append(dot, s.name);
-    return item;
-  }));
+    cat.weightChange = recent.length >= 5 && cat.weightBefore ? (cat.weightNow - cat.weightBefore) / cat.weightBefore : null;
+
+    if (cat.last && now - cat.last.when > DAY) add(cat, `No litter box visit since ${dayName(cat.last.when).replace(/^(Today|Yesterday)$/, (w) => w.toLowerCase())} at ${timeFmt.format(cat.last.when)}`);
+    else if (cat.perDay >= 1 && cat.today >= Math.max(cat.perDay * 2, cat.perDay + 3)) add(cat, `${cat.today} litter box visits today, about double the usual ${cat.perDay.toFixed(1)}`);
+    if (cat.weightChange != null && Math.abs(cat.weightChange) >= 0.05) {
+      add(cat, `Weight ${cat.weightChange < 0 ? 'down' : 'up'} ${Math.abs(cat.weightChange * 100).toFixed(0)}% in about a month (${cat.weightBefore.toFixed(1)} → ${cat.weightNow.toFixed(1)} lb)`);
+    }
+  }
 
   for (const r of data.robots) {
-    if (!r.online) health.push(`${r.name} is offline.`);
-    if (r.waste_drawer_level >= 80) health.push(`${r.name}'s waste drawer is ${r.waste_drawer_level}% full.`);
+    if (!r.online) add(null, `${r.name} is offline`);
+    if (r.waste_drawer_level >= 80) add(null, `${r.name} waste drawer is ${r.waste_drawer_level}% full`);
   }
-  renderFeeding(health);
-  renderCare(cats, health);
-  $('health').replaceChildren(...(health.length ? health.map((t) => el('li', 'flag', t)) : [el('li', 'clear', 'Nothing unusual right now.')]));
+  const feeding = data.feeding;
+  for (const d of feeding?.devices || []) {
+    if (!d.online) add(null, `${d.name} is offline`);
+    if (d.kind === 'fountain') {
+      if (d.water_level != null && d.water_level <= 20) add(null, `${d.name} is down to ${d.water_level}% water`);
+      if (d.filter_days != null && d.filter_days <= 0) add(null, `${d.name} filter is due for replacement`);
+      if (d.cleaning_days != null && d.cleaning_days <= 0) add(null, `${d.name} is due for cleaning`);
+    } else {
+      if (d.food_ok === false) add(null, `${d.name} is low on food`);
+      if (d.desiccant_days != null && d.desiccant_days <= 0) add(null, `${d.name} desiccant is due for replacement`);
+    }
+  }
+  const water = feeding ? waterSummary(feeding, now) : null;
+  if (water?.change) {
+    const when = water.last.date === isoDay(new Date(now - DAY)) ? 'yesterday' : `on ${dayFmt.format(fromDay(water.last.date))}`;
+    add(null, `Water drunk ${water.change === 'up' ? 'jumped' : 'dropped'} to ${water.last.ml} ml ${when}, against a usual ${water.usual} ml`);
+  }
 
-  // Visit log
+  const soon = isoDay(new Date(now.getTime() + 30 * DAY));
+  const reminders = careItems().filter((x) => x.type === 'reminder').sort((a, b) => a.date.localeCompare(b.date));
+  const care = { reminders, upcoming: reminders.filter((x) => x.date > today && x.date <= soon) };
+  for (const item of reminders.filter((x) => x.date <= today)) {
+    add(byId[item.cat] || null, item.date === today ? `${item.text} is due today` : `${item.text} was due ${dateFmt.format(fromDay(item.date))}`);
+  }
+  return { now, cats, byId, visits, flags, water, care };
+}
+
+// ---------- shared pieces ----------
+function avatar(cat, size = '') {
+  const a = el('span', `avatar ${size}`, (cat.name || '?').trim()[0].toUpperCase());
+  a.style.setProperty('--cat', cat.color);
+  a.setAttribute('aria-hidden', 'true');
+  return a;
+}
+function stats(rows) {
+  return el('dl', 'stats', ...rows.map(([k, v, small]) => el('div', '', el('dt', '', k), el('dd', '', v, small ? el('small', '', small) : null))));
+}
+function trendWord(cat) {
+  if (cat.weightChange == null) return cat.weightThisWeek ? 'this week' : 'typical';
+  const pct = Math.abs(cat.weightChange * 100);
+  return pct < 2 ? 'steady' : `${cat.weightChange < 0 ? '↓' : '↑'} ${pct.toFixed(0)}% / month`;
+}
+function weightSentence(cat) {
+  if (!cat.weightNow) return 'Not enough weigh-ins yet.';
+  if (!cat.weightThisWeek) return `Typically ${cat.weightNow.toFixed(1)} lb. No confident weigh-in this week.`;
+  const base = `${cat.weightNow.toFixed(1)} lb this week`;
+  if (cat.weightChange == null) return `${base}.`;
+  const pct = Math.abs(cat.weightChange * 100);
+  if (pct < 2) return `${base}, steady over the past month.`;
+  return `${base}, ${cat.weightChange < 0 ? 'down' : 'up'} ${pct.toFixed(0)}% from ${cat.weightBefore.toFixed(1)} lb a month ago.`;
+}
+
+// ---------- screens ----------
+function render() {
+  if (!data) return;
+  const m = model();
+  if (!m.byId[view.cat]) view.cat = m.cats[0]?.id ?? null;
+  renderHeader(m);
+  renderToday(m);
+  renderTrends(m);
+  renderCare(m);
+  renderDevices(m);
+  for (const tab of TABS) {
+    $(`tab-${tab}`).hidden = view.tab !== tab;
+    const b = document.querySelector(`[data-tab="${tab}"]`);
+    if (view.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+  }
+  $('badge').hidden = !m.flags.length;
+  $('badge').textContent = m.flags.length;
+}
+
+function renderHeader(m) {
+  const h = m.now.getHours();
+  $('greeting').textContent = h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+  const genders = new Set(m.cats.map((c) => c.gender));
+  const group = m.cats.length === 1 ? `${m.cats[0].name} is`
+    : genders.size === 1 && genders.has('male') ? 'The boys are'
+      : genders.size === 1 && genders.has('female') ? 'The girls are' : 'Everyone is';
+  const n = m.flags.length;
+  $('headline').textContent = n ? `${plural(n, 'thing')} to check` : `${group} doing well`;
+  $('updated').textContent = `Updated ${ago(new Date(data.updated))}`;
+
+  const names = { whisker: 'Litter-Robot', petlibro: 'feeders and fountain' };
+  const late = Object.entries(data.sources || { whisker: data.updated })
+    .filter(([, at]) => (m.now - new Date(at)) / 60000 > STALE_MINUTES)
+    .map(([key, at]) => `${names[key] || key} (last update ${dayName(new Date(at))}, ${timeFmt.format(new Date(at))})`);
+  const banner = $('banner');
+  banner.hidden = !(data.note || data.demo || late.length);
+  banner.textContent = data.note || (data.demo
+    ? 'Sample data. Your own cats appear here once the collector has run with your logins (see the README).'
+    : `Out of date: ${late.join('; ')}.`);
+}
+
+function catCard(cat, m) {
+  const ok = !cat.flags.length;
+  const card = el('article', 'catcard',
+    el('div', 'catcard-head', avatar(cat), el('span', 'catname', cat.name), el('span', `pill ${ok ? 'ok' : 'warn'}`, ok ? 'Doing well' : 'Worth a look')),
+    el('p', 'label', 'Last litter box visit'),
+    el('p', 'big', cat.last ? ago(cat.last.when, true) : 'No visits yet'),
+    stats([
+      ['Visits today', cat.today, `usual ${cat.perDay.toFixed(1)}`],
+      ['Weight', cat.weightNow ? `${cat.weightNow.toFixed(1)} lb` : '–', trendWord(cat)],
+      ['Last seen', cat.last ? timeFmt.format(cat.last.when) : '–', cat.last ? (cat.last.guess ? 'best guess' : dayName(cat.last.when)) : ''],
+    ]),
+  );
+  card.style.setProperty('--cat', cat.color);
+  if (!ok) card.append(el('ul', 'catflags', ...cat.flags.map((f) => el('li', '', f.text))));
+  card.append(button('link', `See ${cat.name}'s trends →`, () => { view.cat = cat.id; go('trends'); }));
+  return card;
+}
+
+function tile(label, value, sub, warn) {
+  const t = button(`tile${warn ? ' warn' : ''}`, '', () => go('devices'));
+  t.replaceChildren(el('span', 'k', label), el('span', 'v', value), el('span', 's', sub));
+  return t;
+}
+
+function renderToday(m) {
+  $('catCards').replaceChildren(...m.cats.map((c) => catCard(c, m)));
+
+  const tiles = [];
+  if (m.water) tiles.push(tile('Water today', `${m.water.todayMl} ml`, m.water.usual ? `usual ${m.water.usual} ml` : 'whole household', m.water.change));
+  const feeders = (data.feeding?.devices || []).filter((d) => d.kind === 'feeder');
+  if (feeders.length) {
+    const low = feeders.filter((d) => d.food_ok === false);
+    tiles.push(tile('Meals today', feeders.reduce((s, d) => s + (d.meals_today || 0), 0), low.length ? `${low.length} feeder${low.length > 1 ? 's' : ''} low` : 'food levels OK', low.length));
+  }
+  for (const r of data.robots) tiles.push(tile('Litter box', r.online ? r.status : 'Offline', `drawer ${r.waste_drawer_level}% full`, !r.online || r.waste_drawer_level >= 80));
+  $('homeTiles').replaceChildren(...tiles);
+
+  $('alerts').replaceChildren(...(m.flags.length
+    ? m.flags.map((f) => el('li', 'alert', f.cat ? avatar(f.cat, 'sm') : el('span', 'avatar sm home', '!'), el('span', '', f.cat ? el('b', '', `${f.cat.name}: `) : null, f.text)))
+    : [el('li', 'allclear', 'Nothing needs your attention right now.')]));
+
+  const since = m.now - DAY;
+  const deviceName = Object.fromEntries((data.feeding?.devices || []).map((d) => [d.id, d.name]));
+  const events = [
+    ...m.visits.filter((v) => v.when >= since).map((v) => ({
+      when: v.when, color: v.cat ? v.cat.color : 'var(--unknown)',
+      text: v.cat ? `${v.cat.name} used the litter box` : 'Litter box visit, cat unknown',
+      detail: `${v.weight.toFixed(1)} lb${v.guess && v.cat ? ' · best guess' : ''}`,
+    })),
+    ...Object.values((data.feeding?.meals || []).filter((meal) => new Date(meal.t) >= since).reduce((groups, meal) => {
+      (groups[meal.t.slice(0, 16)] ||= []).push(meal);
+      return groups;
+    }, {})).map((group) => {
+      const names = group.map((meal) => deviceName[meal.device] || 'Feeder');
+      const portions = new Set(group.map((meal) => meal.portions));
+      const amount = portions.size === 1 && group[0].portions != null ? plural(group[0].portions, 'portion') + (group.length > 1 ? ' each' : '') : 'a meal';
+      return {
+        when: new Date(group[0].t), color: 'var(--food)',
+        text: `Meal served: ${amount}`,
+        detail: [names.join(' and '), ...group.map((meal) => meal.cat).filter(Boolean)].join(' · '),
+      };
+    }),
+  ].sort((a, b) => b.when - a.when);
+  const showAll = view.allEvents || events.length <= 8;
+  $('moreEvents').hidden = showAll;
+  $('moreEvents').textContent = `Show all ${events.length}`;
+  $('timeline').replaceChildren(...(events.length ? events.slice(0, showAll ? undefined : 6).map((e) => {
+    const dot = el('i', 'dot'); dot.style.background = e.color;
+    return el('li', 'row', el('span', 't', timeFmt.format(e.when)), dot, el('span', 'what', e.text, e.detail ? el('span', 'detail', e.detail) : null));
+  }) : [el('li', 'empty', 'Nothing recorded in the last 24 hours.')]));
+
+  $('upcoming').replaceChildren(...(m.care.upcoming.length
+    ? m.care.upcoming.slice(0, 4).map((item) => el('div', 'row', el('span', 't wide', monthDay.format(fromDay(item.date))), el('span', 'what', item.text, el('span', 'detail', m.byId[item.cat]?.name || 'All cats'))))
+    : [el('p', 'empty', 'No reminders in the next 30 days. ', button('inline', 'Add one', () => go('care')))]));
+}
+
+function lineChart(box, points, color) {
+  if (points.length < 2) { box.replaceChildren(el('p', 'empty', 'Not enough weigh-ins yet.')); return; }
+  const W = Math.max(260, Math.min(848, document.querySelector('main').clientWidth) - 34);
+  const H = 170, L = 38, R = 12, T = 10, B = 22;
+  const ws = points.map((p) => p.w);
+  let lo = Math.floor(Math.min(...ws) * 2) / 2;
+  let hi = Math.ceil(Math.max(...ws) * 2) / 2;
+  if (hi - lo < 1.5) { lo = Math.floor(((lo + hi) / 2 - 0.75) * 2) / 2; hi = Math.max(hi, lo + 1.5); }
+  const t0 = points[0].date.getTime(), t1 = points[points.length - 1].date.getTime();
+  const x = (d) => L + ((d - t0) / (t1 - t0 || 1)) * (W - L - R);
+  const y = (w) => T + (1 - (w - lo) / (hi - lo)) * (H - T - B);
+  const chart = svg('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Daily weight' });
+  chart.style.color = color;
+  for (const v of [lo, (lo + hi) / 2, hi]) {
+    chart.append(svg('line', { x1: L, x2: W - R, y1: y(v), y2: y(v), class: 'grid' }));
+    const label = svg('text', { x: L - 6, y: y(v) + 4, 'text-anchor': 'end' });
+    label.textContent = v.toFixed(1);
+    chart.append(label);
+  }
+  const line = points.map((p) => `${x(p.date).toFixed(1)},${y(p.w).toFixed(1)}`).join(' ');
+  chart.append(svg('polygon', { points: `${L},${H - B} ${line} ${W - R},${H - B}`, fill: 'currentColor', opacity: 0.1 }));
+  chart.append(svg('polyline', { points: line, fill: 'none', stroke: 'currentColor', 'stroke-width': 2.5, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+  const last = points[points.length - 1];
+  chart.append(svg('circle', { cx: x(last.date), cy: y(last.w), r: 4.5, fill: 'currentColor' }));
+  for (const [p, anchor] of [[points[0], 'start'], [last, 'end']]) {
+    const t = svg('text', { x: x(p.date), y: H - 5, 'text-anchor': anchor });
+    t.textContent = monthDay.format(p.date);
+    chart.append(t);
+  }
+  box.replaceChildren(chart);
+}
+
+function bars(box, rows) {
+  const max = Math.max(1, ...rows.map((r) => r.parts.reduce((s, p) => s + p.n, 0)));
+  box.replaceChildren(...rows.map((r) => {
+    const total = r.parts.reduce((s, p) => s + p.n, 0);
+    const stack = el('div', 'stack');
+    for (const p of r.parts) {
+      if (!p.n) continue;
+      const i = el('i', p.faded ? 'faded' : '');
+      i.style.height = `${(p.n / max) * 100}%`;
+      i.style.background = p.color;
+      stack.append(i);
+    }
+    return el('div', 'day', el('b', '', total || ''), stack, el('span', '', r.label));
+  }));
+}
+
+function renderTrends(m) {
+  const cat = m.byId[view.cat];
+  $('trendCats').replaceChildren(...m.cats.map((c) => {
+    const b = button('', '', () => { view.cat = c.id; render(); });
+    b.append(avatar(c, 'sm'), c.name);
+    b.setAttribute('aria-pressed', String(c === cat));
+    return b;
+  }));
+  if (cat) {
+    const byDay = {};
+    for (const v of cat.visits) if (!v.guess && m.now - v.when < 60 * DAY) (byDay[isoDay(v.when)] ||= []).push(v.weight);
+    const points = Object.entries(byDay).map(([k, ws]) => ({ date: fromDay(k), w: median(ws) })).sort((a, b) => a.date - b.date);
+    $('weightTitle').textContent = `${cat.name}'s weight`;
+    $('weightSummary').textContent = weightSentence(cat);
+    lineChart($('weightChart'), points, cat.color);
+
+    $('visitTitle').textContent = `${cat.name}'s litter box visits`;
+    $('visitSummary').textContent = `About ${cat.perDay.toFixed(1)} a day over the past week. Lighter bars are best guesses.`;
+    bars($('visitChart'), lastDays(m.now, 14).map((d) => {
+      const on = cat.visits.filter((v) => isoDay(v.when) === isoDay(d));
+      return { label: shortDate(d), parts: [{ n: on.filter((v) => !v.guess).length, color: cat.color }, { n: on.filter((v) => v.guess).length, color: cat.color, faded: true }] };
+    }));
+  }
+  $('waterPanel').hidden = !m.water;
+  if (m.water) {
+    $('waterSummary').textContent = `${m.water.usual ? `Usually about ${m.water.usual} ml a day. ` : ''}This is the whole household: the fountain can't tell which cat drank.`;
+    bars($('waterChart'), m.water.days.slice(-14).map((r) => ({ label: shortDate(fromDay(r.date)), parts: [{ n: r.ml, color: 'var(--water)' }] })));
+  }
+  renderLog(m);
+}
+
+function reassign(v, cats) {
+  // Each tap moves the visit to the next cat, then back to the robot's own answer.
+  const fixes = load(FIX_KEY, {});
+  const order = cats.map((c) => c.id);
+  const next = order[order.indexOf(v.cat ? v.cat.id : null) + 1];
+  if (next !== undefined) fixes[v.t] = next;
+  else if (v.fixed) delete fixes[v.t];
+  else fixes[v.t] = order[0];
+  save(FIX_KEY, fixes);
+  render();
+}
+
+function renderLog(m) {
   const log = $('log');
   log.replaceChildren();
   let lastDay = null;
-  for (const v of visits.slice(0, shown)) {
-    if (dayKey(v.when) !== lastDay) {
-      lastDay = dayKey(v.when);
-      log.append(el('p', 'logday', lastDay === today ? 'Today' : dayFmt.format(v.when)));
-    }
-    const row = el('button', 'visit');
-    row.type = 'button';
-    const dot = el('i', 'dot'); dot.style.setProperty('--cat', v.cat ? v.cat.color : 'var(--unknown)');
-    const who = el('span', 'who', v.cat ? v.cat.name : 'Unassigned');
+  for (const v of m.visits.slice(0, view.shown)) {
+    const k = isoDay(v.when);
+    if (k !== lastDay) { lastDay = k; log.append(el('p', 'logday', dayName(v.when))); }
+    const dot = el('i', 'dot'); dot.style.background = v.cat ? v.cat.color : 'var(--unknown)';
+    const who = el('span', 'what strong', v.cat ? v.cat.name : 'Unassigned');
     if (v.guess && v.cat) who.append(el('span', 'tag', 'Best guess'));
     if (v.fixed) who.append(el('span', 'tag set', 'Set by you'));
-    row.append(el('span', 'time', timeFmt.format(v.when)), dot, who, el('span', 'lbs', `${v.weight.toFixed(1)} lb`));
+    const row = button('row', '', () => reassign(v, m.cats));
     row.title = 'Change whose visit this was';
-    row.addEventListener('click', () => {
-      // Cycle: each cat in turn, then back to the robot's own answer.
-      const order = cats.map((c) => c.id);
-      const next = order[order.indexOf(v.cat ? v.cat.id : null) + 1];
-      if (next !== undefined) saveCorrection(v.t, next);
-      else if (v.fixed) saveCorrection(v.t, undefined);
-      else saveCorrection(v.t, order[0]);
-      render();
-    });
+    row.replaceChildren(el('span', 't', timeFmt.format(v.when)), dot, who, el('span', 'n', `${v.weight.toFixed(1)} lb`));
     log.append(row);
   }
-  $('more').hidden = visits.length <= shown;
+  $('more').hidden = m.visits.length <= view.shown;
 }
 
-function renderFeeding(health) {
-  const feeding = data.feeding;
-  $('feeding').hidden = !feeding;
-  if (!feeding) return;
-  const days = (n) => `${n} day${n === 1 ? '' : 's'}`;
-  const lastMeal = {};
-  for (const m of feeding.meals) lastMeal[m.device] ??= new Date(m.t);
-
-  $('devices').replaceChildren(...feeding.devices.map((d) => {
-    const card = el('article', 'cat');
-    card.style.setProperty('--cat', d.kind === 'fountain' ? 'var(--c1)' : 'var(--c3)');
-    card.append(el('h3', '', d.name));
-    let stats;
-    if (d.kind === 'fountain') {
-      card.append(el('p', 'ago', d.water_ml_today != null ? `${d.water_ml_today} ml` : '–'), el('p', 'muted small', 'drunk today'));
-      stats = [['Water level', d.water_level != null ? `${d.water_level}%` : '–'], ['Filter', d.filter_days != null ? days(d.filter_days) : '–'], ['Cleaning', d.cleaning_days != null ? days(d.cleaning_days) : '–']];
-      if (d.water_level != null && d.water_level <= 20) health.push(`${d.name} is down to ${d.water_level}% water.`);
-      if (d.filter_days != null && d.filter_days <= 0) health.push(`${d.name}'s filter is due for replacement.`);
-      if (d.cleaning_days != null && d.cleaning_days <= 0) health.push(`${d.name} is due for cleaning.`);
-    } else {
-      const last = lastMeal[d.id];
-      card.append(el('p', 'ago', last ? ago(last) : 'No meals yet'), el('p', 'muted small', last ? `Last meal dispensed at ${timeFmt.format(last)}` : 'No dispensed meal on record'));
-      stats = [['Meals today', d.meals_today ?? '–'], ['Portions today', d.portions_today ?? '–'], ['Food', d.food_ok == null ? '–' : d.food_ok ? 'OK' : 'Low']];
-      if (d.food_ok === false) health.push(`${d.name} is low on food.`);
-      if (d.desiccant_days != null && d.desiccant_days <= 0) health.push(`${d.name}'s desiccant is due for replacement.`);
-    }
-    if (!d.online) health.push(`${d.name} is offline.`);
-    const dl = el('dl');
-    for (const [k, v] of stats) { const cell = el('div'); cell.append(el('dt', '', k), el('dd', '', v)); dl.append(cell); }
-    card.append(dl);
-    return card;
-  }));
-
-  // Water per day. The newest row is the day still in progress.
-  const fountains = new Set(feeding.devices.filter((d) => d.kind === 'fountain').map((d) => d.id));
-  const rows = Object.entries(feeding.daily).map(([date, devs]) => [date, Object.entries(devs).reduce((sum, [id, t]) => sum + (fountains.has(id) ? t.water_ml || 0 : 0), 0)]);
-  const shownRows = rows.slice(-14);
-  const max = Math.max(1, ...shownRows.map((r) => r[1]));
-  $('water').replaceChildren(...shownRows.map(([date, ml]) => {
-    const col = el('div', 'day');
-    const stack = el('div', 'stack');
-    const bar = el('i'); bar.style.height = `${(ml / max) * 92}px`; bar.style.setProperty('--cat', 'var(--c1)');
-    stack.append(bar);
-    const [, m, d] = date.split('-');
-    col.append(el('b', '', ml || ''), stack, el('span', '', `${+m}/${+d}`));
-    return col;
-  }));
-  const full = rows.slice(0, -1);
-  if (fountains.size && full.length >= 5) {
-    const [, latest] = full[full.length - 1];
-    const prior = full.slice(-8, -1).map((r) => r[1]);
-    const usual = prior.reduce((a, b) => a + b, 0) / prior.length;
-    if (usual > 0 && latest >= usual * 1.5) health.push(`Water intake jumped: ${latest} ml on the last full day against a usual ${Math.round(usual)} ml.`);
-    else if (usual > 0 && latest <= usual * 0.6) health.push(`Water intake dropped: ${latest} ml on the last full day against a usual ${Math.round(usual)} ml.`);
-  }
-
-  const deviceName = Object.fromEntries(feeding.devices.map((d) => [d.id, d.name]));
-  $('meals').replaceChildren(...feeding.meals.slice(0, 8).map((m) => {
-    const when = new Date(m.t);
-    const row = el('div', 'visit plain');
-    const who = el('span', 'who', deviceName[m.device] || 'Feeder');
-    if (m.cat) who.append(el('span', 'tag set', m.cat));
-    row.append(el('span', 'time wide', `${dayKey(when) === dayKey(new Date()) ? 'Today' : `${when.getMonth() + 1}/${when.getDate()}`} ${timeFmt.format(when)}`), who,
-      el('span', 'lbs', m.portions != null ? `${m.portions} portion${m.portions === 1 ? '' : 's'}` : ''));
-    return row;
-  }));
-}
-
-// ---- Vet records and reminders (stored in this browser only) ----
-const CARE_KEY = 'litter-watch-care';
-const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const fromDay = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
-const dateFmt = new Intl.DateTimeFormat([], { year: 'numeric', month: 'short', day: 'numeric' });
-const REPEATS = { 1: 'monthly', 3: 'every 3 months', 6: 'every 6 months', 12: 'yearly' };
-let careMemory = [];
-
-function careItems() {
-  try { return JSON.parse(localStorage.getItem(CARE_KEY)) || []; } catch { return careMemory; }
-}
 function saveCare(items) {
-  careMemory = items;
-  try { localStorage.setItem(CARE_KEY, JSON.stringify(items)); } catch { $('careMsg').textContent = 'This browser is not saving data, so entries will be lost when the page closes.'; }
+  if (!save(CARE_KEY, items)) $('careMsg').textContent = 'This browser is not saving data, so entries will be lost when the page closes.';
   render();
 }
-function validCare(x) {
-  return x && typeof x.id === 'string' && typeof x.text === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x.date) && typeof x.type === 'string';
-}
-
-function renderCare(cats, health) {
-  const items = careItems();
-  const catName = (id) => (cats.find((c) => c.id === id) || {}).name || 'All cats';
-  const select = $('careForm').elements.cat;
-  if (select.options.length !== cats.length + 1) {
-    select.replaceChildren(new Option('All cats', 'all'), ...cats.map((c) => new Option(c.name, c.id)));
-  }
+function completeReminder(item) {
+  // Log it as a record, then move a repeating reminder to its next date.
   const today = isoDay(new Date());
-  const soon = isoDay(new Date(Date.now() + 7 * 864e5));
-  const row = (item, label, tag, actions) => {
-    const div = el('div', 'visit plain');
-    const who = el('span', 'who', `${catName(item.cat)}: ${item.text}`);
-    if (tag) who.append(el('span', tag[1], tag[0]));
-    div.append(el('span', 'time wide', label), who, ...actions.map(([text, fn]) => {
-      const b = el('button', 'mini', text); b.type = 'button'; b.addEventListener('click', fn); return b;
-    }));
-    return div;
-  };
-  const remove = (item) => () => { if (confirm(`Delete "${item.text}"?`)) saveCare(careItems().filter((x) => x.id !== item.id)); };
-
-  const reminders = items.filter((x) => x.type === 'reminder').sort((a, b) => a.date.localeCompare(b.date));
-  $('reminders').replaceChildren(...(reminders.length ? reminders.map((item) => {
-    const overdue = item.date < today;
-    if (overdue) health.push(`Overdue since ${dateFmt.format(fromDay(item.date))}: ${item.text} (${catName(item.cat)}).`);
-    else if (item.date <= soon) health.push(`Due ${item.date === today ? 'today' : dateFmt.format(fromDay(item.date))}: ${item.text} (${catName(item.cat)}).`);
-    const tag = overdue ? ['Overdue', 'tag'] : item.repeat ? [`Repeats ${REPEATS[item.repeat]}`, 'tag set'] : null;
-    return row(item, dateFmt.format(fromDay(item.date)), tag, [['Done', () => {
-      // Log it as a record, then move a repeating reminder to its next date.
-      const all = careItems().filter((x) => x.id !== item.id);
-      all.push({ id: crypto.randomUUID(), type: 'Note', cat: item.cat, text: `Done: ${item.text}`, date: today });
-      if (item.repeat) {
-        const next = fromDay(item.date < today ? today : item.date);
-        next.setMonth(next.getMonth() + item.repeat);
-        all.push({ ...item, date: isoDay(next) });
-      }
-      saveCare(all);
-    }], ['Delete', remove(item)]]);
-  }) : [el('p', 'muted small', 'No reminders yet.')]));
-
-  const records = items.filter((x) => x.type !== 'reminder').sort((a, b) => b.date.localeCompare(a.date));
-  $('records').replaceChildren(...(records.length ? records.map((item) =>
-    row(item, dateFmt.format(fromDay(item.date)), [item.type, 'tag set'], [['Delete', remove(item)]])) : [el('p', 'muted small', 'No records yet.')]));
+  const all = careItems().filter((x) => x.id !== item.id);
+  all.push({ id: crypto.randomUUID(), type: 'Note', cat: item.cat, text: `Done: ${item.text}`, date: today });
+  if (item.repeat) {
+    const next = fromDay(item.date < today ? today : item.date);
+    next.setMonth(next.getMonth() + item.repeat);
+    all.push({ ...item, date: isoDay(next) });
+  }
+  saveCare(all);
 }
+function renderCare(m) {
+  const catName = (id) => m.byId[id]?.name || 'All cats';
+  const select = $('careForm').elements.cat;
+  if ([...select.options].map((o) => o.value).join() !== ['all', ...m.cats.map((c) => c.id)].join()) {
+    select.replaceChildren(new Option('All cats', 'all'), ...m.cats.map((c) => new Option(c.name, c.id)));
+  }
+  const today = isoDay(m.now);
+  const remove = (item) => () => { if (confirm(`Delete "${item.text}"?`)) saveCare(careItems().filter((x) => x.id !== item.id)); };
+  const row = (item, tag, actions) => el('div', 'row wrap',
+    el('span', 't wide', dateFmt.format(fromDay(item.date))),
+    el('span', 'what', el('b', '', item.text), el('span', 'detail', catName(item.cat)), tag ? el('span', tag[1], tag[0]) : null),
+    el('span', 'actions', ...actions));
+  $('reminders').replaceChildren(...(m.care.reminders.length ? m.care.reminders.map((item) => {
+    const tag = item.date < today ? ['Overdue', 'tag'] : item.date === today ? ['Due today', 'tag'] : item.repeat ? [`Repeats ${REPEATS[item.repeat]}`, 'tag set'] : null;
+    return row(item, tag, [button('mini', 'Done', () => completeReminder(item)), button('mini', 'Delete', remove(item))]);
+  }) : [el('p', 'empty', 'No reminders yet.')]));
+  const records = careItems().filter((x) => x.type !== 'reminder').sort((a, b) => b.date.localeCompare(a.date));
+  $('records').replaceChildren(...(records.length
+    ? records.map((item) => row(item, [item.type, 'tag set'], [button('mini', 'Delete', remove(item))]))
+    : [el('p', 'empty', 'No records yet.')]));
+}
+
+function deviceCard(kind, name, big, sub, rows, accent) {
+  const card = el('article', 'card', el('p', 'kind', kind), el('h3', '', name), el('p', 'big', big), sub ? el('p', 'muted small', sub) : null, stats(rows));
+  card.style.setProperty('--accent', accent);
+  return card;
+}
+function renderDevices() {
+  const days = (n) => (n == null ? '–' : plural(n, 'day'));
+  const cards = data.robots.map((r) => deviceCard('Litter box', r.name, r.online ? r.status : 'Offline', null,
+    [['Litter', `${r.litter_level}%`], ['Drawer', `${r.waste_drawer_level}% full`], ['Wi-Fi', r.online ? 'Online' : 'Offline']], 'var(--c0)'));
+  const feeding = data.feeding;
+  const lastMeal = {};
+  for (const meal of feeding?.meals || []) lastMeal[meal.device] ??= new Date(meal.t);
+  for (const d of feeding?.devices || []) {
+    if (d.kind === 'fountain') {
+      cards.push(deviceCard('Fountain', d.name, d.water_ml_today != null ? `${d.water_ml_today} ml` : '–', 'drunk today',
+        [['Water level', d.water_level != null ? `${d.water_level}%` : '–'], ['Filter', days(d.filter_days)], ['Cleaning', days(d.cleaning_days)]], 'var(--water)'));
+    } else {
+      const last = lastMeal[d.id];
+      cards.push(deviceCard('Feeder', d.name, last ? ago(last) : 'No meals yet', last ? `last meal at ${timeFmt.format(last)}` : null,
+        [['Meals today', d.meals_today ?? '–'], ['Portions', d.portions_today ?? '–'], ['Food', d.food_ok == null ? '–' : d.food_ok ? 'OK' : 'Low']], 'var(--food)'));
+    }
+  }
+  $('devices').replaceChildren(...cards);
+  $('mealsBlock').hidden = !feeding;
+  if (!feeding) return;
+  const deviceName = Object.fromEntries(feeding.devices.map((d) => [d.id, d.name]));
+  $('meals').replaceChildren(...(feeding.meals.length ? feeding.meals.slice(0, 10).map((meal) => {
+    const when = new Date(meal.t);
+    return el('div', 'row', el('span', 't wide', `${dayName(when)} ${timeFmt.format(when)}`),
+      el('span', 'what', deviceName[meal.device] || 'Feeder', meal.cat ? el('span', 'detail', meal.cat) : null),
+      el('span', 'n', meal.portions != null ? plural(meal.portions, 'portion') : ''));
+  }) : [el('p', 'empty', 'No meals recorded yet.')]));
+}
+
+// ---------- navigation and setup ----------
+function go(tab) {
+  if (location.hash !== `#${tab}`) location.hash = tab;
+  else { view.tab = tab; render(); }
+}
+function syncTab() {
+  const t = location.hash.slice(1);
+  view.tab = TABS.includes(t) ? t : 'today';
+  render();
+  window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', syncTab);
+document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => go(b.dataset.tab)));
+$('refresh').addEventListener('click', loadData);
+$('moreEvents').addEventListener('click', () => { view.allEvents = true; render(); });
+$('more').addEventListener('click', () => { view.shown += 100; render(); });
+let resizeTimer;
+window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(render, 150); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') loadData(); });
 
 (function setUpCare() {
   const form = $('careForm');
@@ -329,11 +536,13 @@ function renderCare(cats, health) {
     e.preventDefault();
     const f = form.elements;
     const item = { id: crypto.randomUUID(), type: f.type.value, cat: f.cat.value, text: f.text.value.trim(), date: f.date.value };
-    if (item.type === 'reminder' && +f.repeat.value) item.repeat = +f.repeat.value;
     if (!item.text) return;
+    if (item.type === 'reminder' && +f.repeat.value) item.repeat = +f.repeat.value;
     f.text.value = '';
+    $('careMsg').textContent = '';
     saveCare([...careItems(), item]);
   });
+  const valid = (x) => x && typeof x.id === 'string' && typeof x.text === 'string' && typeof x.type === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x.date);
   $('export').addEventListener('click', () => {
     const a = el('a');
     a.href = URL.createObjectURL(new Blob([JSON.stringify(careItems(), null, 1)], { type: 'application/json' }));
@@ -348,17 +557,17 @@ function renderCare(cats, health) {
     if (!file) return;
     try {
       const incoming = JSON.parse(await file.text());
-      if (!Array.isArray(incoming) || !incoming.every(validCare)) throw new Error('bad file');
+      if (!Array.isArray(incoming) || !incoming.every(valid)) throw new Error('bad file');
       const have = new Set(careItems().map((x) => x.id));
       const fresh = incoming.filter((x) => !have.has(x.id));
       saveCare([...careItems(), ...fresh]);
-      $('careMsg').textContent = `Imported ${fresh.length} new entr${fresh.length === 1 ? 'y' : 'ies'}.`;
+      $('careMsg').textContent = `Imported ${plural(fresh.length, 'new entry').replace('entrys', 'entries')}.`;
     } catch {
-      $('careMsg').textContent = 'That file is not a Litter Watch export, so nothing was imported.';
+      $('careMsg').textContent = 'That file is not a Cat Check-in export, so nothing was imported.';
     }
   });
 })();
 
-$('more').addEventListener('click', () => { shown += 100; render(); });
-load();
-setInterval(load, 5 * 60 * 1000);
+view.tab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'today';
+loadData();
+setInterval(loadData, 5 * 60 * 1000);

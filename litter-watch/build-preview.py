@@ -31,6 +31,7 @@ BOOT = """
       const at = (n) => day(new Date(Date.now() + n * 864e5));
       localStorage.setItem('litter-watch-care', JSON.stringify([
         { id: 'p1', type: 'reminder', cat: 'all', text: 'Flea and tick treatment', date: at(3), repeat: 1 },
+        { id: 'p5', type: 'reminder', cat: d.cats[0].id, text: 'Weigh-in follow-up with vet', date: at(9) },
         { id: 'p2', type: 'reminder', cat: d.cats[1].id, text: 'Annual checkup', date: at(40), repeat: 12 },
         { id: 'p3', type: 'Vaccine', cat: d.cats[0].id, text: 'Rabies booster', date: at(-95) },
         { id: 'p4', type: 'Vet visit', cat: d.cats[0].id, text: 'Dental cleaning, no extractions', date: at(-210) },
@@ -40,11 +41,17 @@ BOOT = """
 })();
 """ % sample.replace("</", "<\\/")
 
+import base64
 html = (here / "index.html").read_text()
+icon = base64.b64encode((here / "icon.svg").read_bytes()).decode()
+for tag in ('<link rel="manifest" href="manifest.webmanifest">\n', '<link rel="apple-touch-icon" href="icon-180.png">\n'):
+    assert tag in html
+    html = html.replace(tag, "")
+html = html.replace('href="icon.svg"', f'href="data:image/svg+xml;base64,{icon}"')
 html = html.replace('<link rel="stylesheet" href="styles.css">', f"<style>\n{(here / 'styles.css').read_text()}</style>")
 html = html.replace('<script src="app.js"></script>',
                     f"<script>{BOOT}</script>\n<script>\n{(here / 'app.js').read_text()}</script>")
-html = html.replace("<title>Litter Watch</title>", "<title>Litter Watch preview</title>")
+html = html.replace("<title>Cat Check-in</title>", "<title>Cat Check-in preview</title>")
 assert "styles.css" not in html and 'src="app.js"' not in html
 Path(sys.argv[1]).write_text(html)
 print(f"Wrote {sys.argv[1]} ({len(html) // 1024} KB)")

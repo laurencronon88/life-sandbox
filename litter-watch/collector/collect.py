@@ -55,7 +55,8 @@ async def fetch() -> tuple[list[dict], list[dict], list, dict]:
             if pet.is_deceased or str(pet.pet_type) != "cat":
                 continue
             cat_id = public_id(pet.id)
-            cats.append({"id": cat_id, "name": pet.name, "weight": pet.weight})
+            cats.append({"id": cat_id, "name": pet.name, "weight": pet.weight,
+                         "gender": str(pet.gender) if pet.gender else None})
             history = await pet.fetch_weight_history(limit=200)
             histories[cat_id] = [(m.timestamp, m.weight) for m in history]
         return robots, cats, robot_weights, histories

@@ -1,6 +1,13 @@
-# Litter Watch
+# Cat Check-in
 
-A dashboard for the cats' Litter-Robot 4, PETLIBRO feeders and PETLIBRO fountain: when each cat last used the box, how often they go, their weight, meals dispensed, water drunk, supply levels, and a health check that flags unusual patterns.
+A phone-first wellness app for the cats, built on their Litter-Robot 4, PETLIBRO feeders and PETLIBRO fountain. (The folder is still called `litter-watch`, so the link has not changed.)
+
+- **Today:** a card per cat that says "Doing well" or "Worth a look", time since the last litter box visit, visits against the usual, weight trend, household water and food, anything that needs attention, the last 24 hours and upcoming reminders.
+- **Trends:** per-cat weight over two months, litter box visits per day, household water per day, and the full visit log.
+- **Care:** vet visits, vaccines, medications and reminders.
+- **Devices:** the Litter-Robot, feeders and fountain, with supply levels and recent meals.
+
+On a phone, open the page and choose Add to Home Screen (Safari's Share menu, or Chrome's menu) to get an app icon. The app refreshes when it is reopened and every 5 minutes while open; the data itself updates about every 15 minutes.
 
 Live page: https://laurencronon88.github.io/life-sandbox/litter-watch/
 
