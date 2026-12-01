@@ -22,9 +22,21 @@ Live page: https://laurencronon88.github.io/life-sandbox/cats/ (the old `/litter
 
 Tapping a visit in the log changes whose it was. Corrections are stored in that browser only.
 
+## Password
+
+Add a `DATA_PASSWORD` repository secret and the collector encrypts everything it publishes (AES-256-GCM with a key from PBKDF2-SHA256, see `collector/storage.py`). The app then opens on a lock screen and decrypts in the browser once you enter the password; "Remember on this device" keeps it unlocked there, and "Lock on this device" on the Care tab forgets it. Without the secret the data is published unencrypted and there is no lock screen, because a lock on public data would protect nothing.
+
+What the password does not cover: the app's code and the photos in `assets/` are in this public repository, so the boys' names and faces are visible to anyone who looks at the repository itself.
+
 ## Happy Cat
 
-Each day a cat hits three goals: 15 minutes of logged play, some bonding (brushing or cuddles), and a wellness score of 67 or more. Hitting all three makes him a Happy Cat for the day; days in a row build a streak. Badges on Trends: Happy Cat, Playmate (play on 5 of 7 days), Well groomed (brushed 3 times in a week), Steady (weight steady over a month) and On a roll (7-day streak). Treats are logged but never a goal; more than 5 in a day gets a gentle note.
+Each day a cat has three goals: **Zoomies** (15 minutes of logged play), **Snuggles** (cuddles or brushing) and **Feeling good** (a wellness score of 67 or more). Hitting all three makes him a Happy Cat for the day, with a little celebration; days in a row build a streak.
+
+**Levels.** Purr points come from logged play and snuggles (10 a day each), Happy Cat days (15) and milestones (25). They only ever go up. Levels: Kitten, Tabby (100), House Panther (250), Couch Lion (500), Purr Royalty (900), Legendary Loaf (1500).
+
+**Milestones**, each celebrated once when unlocked: First Purr, Happy Cat, On a Roll (3-day streak), Happy Week (7-day streak), Zoomies Certified (60 min of play in a week), Snuggle Bug (cuddles on 5 days of a week), Spa Day Regular (brushed 3 times in a week), Best Buds (both boys Happy Cats the same day), Steady Paws (weight steady for a month), Hydration Hero (a week of normal drinking), Century Club (100 litter box visits) and Birthday Boy. Sample data never unlocks the ones that depend on device data. Progress is kept per device, like the log.
+
+Treats are logged but never a goal; more than 5 in a day gets a gentle note.
 
 ## Claude
 
@@ -68,8 +80,9 @@ The page has a section for vet visits, vaccines, medications, notes and reminder
 1. In the repository's Settings → Secrets and variables → Actions, add the secrets `WHISKER_EMAIL` and `WHISKER_PASSWORD`.
 2. For the feeders and fountain, add `PETLIBRO_EMAIL` and `PETLIBRO_PASSWORD`. **Use a second PETLIBRO account**, not the one on your phone: PETLIBRO allows one sign-in per account, so the collector would log your phone out every 15 minutes. Create a second account with another email address, then share each device with it from the PETLIBRO app.
 3. Optional: add `ANTHROPIC_API_KEY` for Claude's daily note.
-4. On the Variables tab of the same page, add `TIMEZONE` (for example `America/Chicago`) so daily totals roll over at your midnight. Without it, US Eastern time is used.
-5. In the Actions tab, run "Cat Check-in collector" once by hand and read its log. It prints one line per service, e.g. `Whisker: 1 robot(s), 2 cat(s), ...` and `PETLIBRO: 3 device(s), ...`.
+4. Recommended: add `DATA_PASSWORD` to encrypt the published data behind a password (see Password above).
+5. On the Variables tab of the same page, add `TIMEZONE` (for example `America/Chicago`) so daily totals roll over at your midnight. Without it, US Eastern time is used.
+6. In the Actions tab, run "Cat Check-in collector" once by hand and read its log. It prints one line per service, e.g. `Whisker: 1 robot(s), 2 cat(s), ...` and `PETLIBRO: 3 device(s), ...`.
 
 Until the Whisker secrets are added, the scheduled job finishes straight away with a notice instead of failing, and the page shows sample data. Without the PETLIBRO secrets the page still works and simply leaves out the food and water section.
 

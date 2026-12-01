@@ -79,14 +79,89 @@ function save(key, value) {
 let data = null;
 const view = { tab: 'today', cat: null, shown: 40, allEvents: false };
 
+// ---------- password lock: the published data can be encrypted (see collector/storage.py) ----------
+const UNLOCK_KEY = 'litter-watch-unlock';
+let sessionUnlock = null; // used when "remember on this device" is off
+let locked = null;        // the encrypted file waiting for a password
+const fromB64 = (text) => Uint8Array.from(atob(text), (ch) => ch.charCodeAt(0));
+const toB64 = (buf) => btoa(String.fromCharCode(...new Uint8Array(buf)));
+async function deriveKey(password, raw) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
+  return crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: fromB64(raw.salt), iterations: raw.iterations }, base, 256);
+}
+async function decrypt(raw, keyBytes) {
+  const key = await crypto.subtle.importKey('raw', keyBytes, 'AES-GCM', false, ['decrypt']);
+  const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromB64(raw.iv) }, key, fromB64(raw.data));
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+async function openData(raw) {
+  if (!raw.encrypted) return raw;
+  const saved = sessionUnlock || load(UNLOCK_KEY, null);
+  if (saved && saved.salt === raw.salt) {
+    try { return await decrypt(raw, fromB64(saved.key)); } catch { /* password changed */ }
+  }
+  locked = raw;
+  showLock();
+  return null;
+}
+async function showLock(message = '') {
+  await splashGone; // let the splash finish first
+  $('lock').hidden = false;
+  $('lockMsg').textContent = message;
+  setTimeout(() => $('lockForm').elements.password.focus(), 50);
+}
+async function unlock(password, remember) {
+  const raw = locked;
+  if (!raw) return;
+  $('lockForm').elements.password.disabled = true;
+  $('lockMsg').textContent = 'Unlocking…';
+  try {
+    const keyBytes = await deriveKey(password, raw);
+    const opened = await decrypt(raw, keyBytes);
+    const saved = { salt: raw.salt, key: toB64(keyBytes) };
+    sessionUnlock = saved;
+    if (remember) save(UNLOCK_KEY, saved);
+    locked = null;
+    $('lock').hidden = true;
+    data = opened;
+    data.demo = false;
+    render();
+  } catch {
+    $('lockMsg').textContent = "That password didn't work. Try again.";
+  } finally {
+    $('lockForm').elements.password.disabled = false;
+    $('lockForm').elements.password.value = '';
+  }
+}
+function lockDevice() {
+  if (!confirm('Lock the app on this device? You will need the password to open it again.')) return;
+  try { localStorage.removeItem(UNLOCK_KEY); } catch { /* blocked */ }
+  delete memory[UNLOCK_KEY];
+  sessionUnlock = null;
+  location.reload();
+}
+
+// ---------- splash ----------
+let splashGoneResolve;
+const splashGone = new Promise((resolve) => { splashGoneResolve = resolve; });
+function hideSplash() {
+  const splash = $('splash');
+  if (!splash || splash.classList.contains('done')) { splashGoneResolve(); return; }
+  splash.classList.add('done');
+  setTimeout(() => { splash.remove(); splashGoneResolve(); }, 450);
+}
+
 async function loadData() {
   if (window.LITTER_WATCH_PREVIEW) { data = window.LITTER_WATCH_PREVIEW; return render(); }
+  if (locked) return; // waiting for the password
   const custom = new URLSearchParams(location.search).get('data');
   for (const [url, demo] of [[custom || LIVE_URL, false], [SAMPLE_URL, true]]) {
     try {
       const res = await fetch(url, { cache: 'no-store' });
       if (!res.ok) continue;
-      data = await res.json();
+      const opened = await openData(await res.json());
+      if (!opened) return;
+      data = opened;
       data.demo = demo;
       return render();
     } catch { /* try the next source */ }
@@ -194,7 +269,7 @@ function saveLog(items) {
   if (!save(LOG_KEY, items)) toast('This browser is not saving data, so the log will be lost when the page closes.');
   render();
 }
-const forCat = (entry, cat) => entry.cat === 'all' || entry.cat === cat.id;
+const forCat = (entry, cat) => entry.cat === 'all' || entry.cat === cat.id || (entry.name != null && entry.name === cat.name);
 function logText(e, who) {
   switch (e.kind) {
     case 'play': return `${who} played${e.minutes ? ` ${e.minutes} min` : ''}`;
@@ -215,6 +290,115 @@ function dayGoals(cat, date, score) {
   const bond = on.some((e) => KINDS[e.kind]?.group === 'bond');
   const well = score != null && score >= 67;
   return { play, bond, well, happy: play >= PLAY_GOAL && bond && well };
+}
+
+// ---------- levels and milestones ----------
+// Purr points only ever go up: they come from logged play and snuggles, Happy Cat days
+// (remembered once seen) and unlocked milestones.
+const PROGRESS_KEY = 'litter-watch-progress'; // { [cat name]: { happy: [days], milestones: { id: day } } }
+const LEVELS = [[0, 'Kitten'], [100, 'Tabby'], [250, 'House Panther'], [500, 'Couch Lion'], [900, 'Purr Royalty'], [1500, 'Legendary Loaf']];
+const MILESTONES = [
+  { id: 'first-purr', icon: '🐾', name: 'First Purr', how: 'Log anything for him' },
+  { id: 'happy-cat', icon: '😺', name: 'Happy Cat', how: 'Hit all three goals in one day' },
+  { id: 'on-a-roll', icon: '🔥', name: 'On a Roll', how: '3 Happy Cat days in a row' },
+  { id: 'happy-week', icon: '👑', name: 'Happy Week', how: '7 Happy Cat days in a row' },
+  { id: 'zoomies', icon: '🧶', name: 'Zoomies Certified', how: '60 minutes of play in a week' },
+  { id: 'snuggle-bug', icon: '💕', name: 'Snuggle Bug', how: 'Cuddles on 5 days of a week' },
+  { id: 'spa-day', icon: '🛁', name: 'Spa Day Regular', how: 'Brushed 3 times in a week' },
+  { id: 'best-buds', icon: '🤝', name: 'Best Buds', how: 'Both boys are Happy Cats on the same day' },
+  { id: 'steady-paws', icon: '⚖️', name: 'Steady Paws', how: 'Weight steady for a month', fromData: true },
+  { id: 'hydration-hero', icon: '💧', name: 'Hydration Hero', how: 'A week of normal water drinking', fromData: true },
+  { id: 'century-club', icon: '🏆', name: 'Century Club', how: '100 litter box visits on record', fromData: true },
+  { id: 'birthday-boy', icon: '🎂', name: 'Birthday Boy', how: 'Open the app on his birthday (add it in the Whisker app)' },
+];
+const levelFor = (points) => {
+  let i = 0;
+  while (i + 1 < LEVELS.length && points >= LEVELS[i + 1][0]) i++;
+  const [floor, title] = LEVELS[i];
+  const next = LEVELS[i + 1];
+  return { n: i + 1, title, points, next: next ? { at: next[0], title: next[1] } : null, progress: next ? (points - floor) / (next[0] - floor) : 1 };
+};
+let celebrations = [];
+
+function milestoneChecks(cat, m) {
+  const week = (e) => m.now - e.when < 7 * DAY;
+  const playWeek = cat.logs.filter((e) => e.kind === 'play' && week(e)).reduce((s, e) => s + (e.minutes || 0), 0);
+  const cuddleDays = new Set(cat.logs.filter((e) => e.kind === 'cuddle' && week(e)).map((e) => isoDay(e.when))).size;
+  const brushes = cat.logs.filter((e) => e.kind === 'brush' && week(e)).length;
+  const full = m.water ? m.water.days.filter((d) => d.date < isoDay(m.now)).slice(-7) : [];
+  const steadyWater = m.water?.usual && full.length >= 7 && full.every((d) => Math.abs(d.ml / m.water.usual - 1) <= 0.2);
+  return {
+    'first-purr': cat.logs.length > 0,
+    'happy-cat': cat.goals.happy,
+    'on-a-roll': cat.streak >= 3,
+    'happy-week': cat.streak >= 7,
+    zoomies: playWeek >= 60,
+    'snuggle-bug': cuddleDays >= 5,
+    'spa-day': brushes >= 3,
+    'best-buds': m.cats.length > 1 && m.cats.every((c) => c.goals.happy),
+    'steady-paws': cat.weightChange != null && Math.abs(cat.weightChange) < 0.02,
+    'hydration-hero': Boolean(steadyWater),
+    'century-club': cat.visits.length >= 100,
+    'birthday-boy': milestones(cat, m.now).some((x) => x.kind === 'birthday' && x.days === 0),
+  };
+}
+
+// Remember new Happy Cat days and milestones, queue a celebration for each new one,
+// and work out each cat's level. Sample data never unlocks anything that depends on it.
+function updateProgress(m) {
+  const all = load(PROGRESS_KEY, null);
+  const firstRun = all == null;
+  const progress = all || {};
+  const sample = Boolean(data.demo || data.note);
+  const today = isoDay(m.now);
+  let changed = false;
+  for (const cat of m.cats) {
+    const mine = (progress[cat.name] ||= { happy: [], milestones: {} });
+    if (cat.goals.happy && !sample && !mine.happy.includes(today)) {
+      mine.happy.push(today);
+      changed = true;
+      if (!firstRun) celebrations.push({ icon: '😺', title: `${cat.name} is a Happy Cat today!`, text: 'Play, snuggles and feeling good. Purrfect.' });
+    }
+    const checks = milestoneChecks(cat, m);
+    for (const ms of MILESTONES) {
+      if (!checks[ms.id] || mine.milestones[ms.id]) continue;
+      if (sample && (ms.fromData || ms.id !== 'first-purr' && ms.id !== 'zoomies' && ms.id !== 'snuggle-bug' && ms.id !== 'spa-day')) continue;
+      mine.milestones[ms.id] = today;
+      changed = true;
+      if (!firstRun) celebrations.push({ icon: ms.icon, title: `${cat.name} unlocked ${ms.name}!`, text: ms.how });
+    }
+    const loggedDays = {};
+    for (const e of cat.logs) {
+      const d = (loggedDays[isoDay(e.when)] ||= { play: 0, bond: false });
+      if (e.kind === 'play') d.play += e.minutes || 0;
+      if (KINDS[e.kind]?.group === 'bond') d.bond = true;
+    }
+    const points = Object.values(loggedDays).reduce((s, d) => s + (d.play >= PLAY_GOAL ? 10 : d.play > 0 ? 5 : 0) + (d.bond ? 10 : 0), 0)
+      + 15 * mine.happy.length + 25 * Object.keys(mine.milestones).length;
+    cat.level = levelFor(points);
+    cat.unlocked = mine.milestones;
+    cat.checks = checks;
+  }
+  if (changed || firstRun) save(PROGRESS_KEY, progress);
+  if (celebrations.length) setTimeout(showCelebration, 400);
+}
+
+function showCelebration() {
+  const box = $('celebrate');
+  if (!celebrations.length || !box.hidden) return;
+  const c = celebrations.shift();
+  const paws = [...Array(14)].map((_, i) => {
+    const p = el('i', 'confetti', ['🐾', '✨', '💚', '🐟'][i % 4]);
+    p.style.left = `${5 + Math.random() * 90}%`;
+    p.style.animationDelay = `${Math.random() * 0.5}s`;
+    p.style.fontSize = `${16 + Math.random() * 16}px`;
+    return p;
+  });
+  box.replaceChildren(...paws, el('div', 'celebrate-card', el('span', 'celebrate-icon', c.icon), el('b', '', c.title), el('p', '', c.text), el('small', '', 'Tap to continue')));
+  box.hidden = false;
+  const close = () => { box.hidden = true; box.onclick = null; clearTimeout(box.timer); setTimeout(showCelebration, 250); };
+  box.onclick = close;
+  box.timer = setTimeout(close, 4200);
 }
 
 // ---------- model: everything the screens show, worked out once ----------
@@ -324,13 +508,6 @@ function model() {
     cat.streak = streak;
     const week = days.slice(-7);
     cat.happyWeek = week.filter((d) => d.happy).length;
-    cat.badges = [
-      { name: 'Happy Cat', earned: cat.goals.happy, how: 'Hit all three goals today' },
-      { name: 'Playmate', earned: week.filter((d) => d.play > 0).length >= 5, how: 'Play logged on 5 of the last 7 days' },
-      { name: 'Well groomed', earned: cat.logs.filter((e) => e.kind === 'brush' && now - e.when < 7 * DAY).length >= 3, how: 'Brushed 3 times in a week' },
-      { name: 'Steady', earned: cat.weightChange != null && Math.abs(cat.weightChange) < 0.02, how: 'Weight steady over a month' },
-      { name: 'On a roll', earned: streak >= 7, how: '7 Happy Cat days in a row' },
-    ];
   }
 
   const soon = isoDay(new Date(now.getTime() + 30 * DAY));
@@ -374,6 +551,7 @@ function weightSentence(cat) {
 function render() {
   if (!data) return;
   const m = model();
+  updateProgress(m);
   if (!m.byId[view.cat]) view.cat = m.cats[0]?.id ?? null;
   renderHeader(m);
   renderToday(m);
@@ -387,6 +565,7 @@ function render() {
     if (view.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   }
   $('fab').hidden = view.tab === 'ask';
+  $('lockDevice').hidden = !(sessionUnlock || load(UNLOCK_KEY, null));
   $('badge').hidden = !m.flags.length;
   $('badge').textContent = m.flags.length;
 }
@@ -467,18 +646,23 @@ function catCard(cat, m) {
   card.style.setProperty('--cat', cat.color);
   const g = cat.goals;
   const goal = (label, done, text) => el('span', `goal${done ? ' done' : ''}`, el('i', '', done ? '✓' : ''), el('span', '', label), el('small', '', text));
+  const lv = cat.level;
+  const bar = el('span', 'lvbar', el('i'));
+  bar.firstChild.style.width = `${Math.round(lv.progress * 100)}%`;
+  card.querySelector('.who').append(el('span', 'level', el('b', '', `Lv ${lv.n} · ${lv.title}`), bar,
+    el('small', '', lv.next ? `${lv.next.at - lv.points} purr points to ${lv.next.title}` : `${lv.points} purr points`)));
   card.append(el('div', `happy${g.happy ? ' won' : ''}`,
     el('div', 'happy-head',
-      el('span', 'happy-title', g.happy ? `${cat.name} is a Happy Cat today` : 'Happy Cat goals'),
+      el('span', 'happy-title', g.happy ? `${cat.name} is a Happy Cat today 🐾` : 'Happy Cat goals'),
       cat.streak ? el('span', 'streak', `${plural(cat.streak, 'day')} streak`) : el('span', 'streak dim', `${cat.happyWeek}/7 this week`)),
     el('div', 'goals',
-      goal('Play', g.play >= PLAY_GOAL, `${Math.min(g.play, PLAY_GOAL)}/${PLAY_GOAL} min`),
-      goal('Bonding', g.bond, g.bond ? 'done' : 'brush or cuddle'),
-      goal('Wellness', g.well, cat.wellness.score == null ? '–' : `${cat.wellness.score}%`)),
+      goal('Zoomies', g.play >= PLAY_GOAL, `${Math.min(g.play, PLAY_GOAL)}/${PLAY_GOAL} min play`),
+      goal('Snuggles', g.bond, g.bond ? 'done' : 'cuddle or brush'),
+      goal('Feeling good', g.well, cat.wellness.score == null ? 'wellness –' : `wellness ${cat.wellness.score}%`)),
     cat.treatsToday ? el('p', 'treatnote', `${plural(cat.treatsToday, 'treat')} today${cat.treatsToday > 5 ? '. That is plenty: treats should stay under about a tenth of his food' : ''}`) : null,
     el('div', 'quicklog',
-      button('mini', '+ Play', () => openLog(cat.id, 'play')),
-      button('mini', '+ Bonding', () => openLog(cat.id, 'cuddle')),
+      button('mini', '+ Zoomies', () => openLog(cat.id, 'play')),
+      button('mini', '+ Snuggles', () => openLog(cat.id, 'cuddle')),
       button('mini', '+ Treat', () => openLog(cat.id, 'treat')),
       button('mini', '+ More', () => openLog(cat.id)))));
   if (cat.flags.length) card.append(el('ul', 'catflags', ...cat.flags.map((f) => el('li', '', f.text))));
@@ -554,7 +738,7 @@ function renderToday(m) {
   }) : [el('li', 'empty', 'Nothing recorded in the last 24 hours.')]));
 
   const coming = [
-    ...m.care.upcoming.map((item) => ({ date: fromDay(item.date), text: item.text, detail: m.byId[item.cat]?.name || 'Both boys' })),
+    ...m.care.upcoming.map((item) => ({ date: fromDay(item.date), text: item.text, detail: m.byId[item.cat]?.name || item.name || 'Both boys' })),
     ...m.cats.flatMap((c) => milestones(c, m.now)).filter((x) => x.days > 0 && x.days <= 30).map((x) => ({ date: x.date, text: x.text, detail: x.kind === 'birthday' ? 'Birthday' : 'Gotcha day', special: true })),
   ].sort((a, b) => a.date - b.date);
   $('upcoming').replaceChildren(...(coming.length
@@ -622,10 +806,15 @@ function renderTrends(m) {
     const byDay = {};
     for (const v of cat.visits) if (!v.guess && m.now - v.when < 60 * DAY) (byDay[isoDay(v.when)] ||= []).push(v.weight);
     const points = Object.entries(byDay).map(([k, ws]) => ({ date: fromDay(k), w: median(ws) })).sort((a, b) => a.date - b.date);
-    $('badgeTitle').textContent = `${cat.name}'s badges`;
-    const earned = cat.badges.filter((b) => b.earned).length;
-    $('badgeSummary').textContent = `${earned} of ${cat.badges.length} earned. ${cat.streak ? `${plural(cat.streak, 'day')} Happy Cat streak.` : `${cat.happyWeek} Happy Cat ${cat.happyWeek === 1 ? 'day' : 'days'} this week.`}`;
-    $('badges').replaceChildren(...cat.badges.map((b) => el('div', `badge-card${b.earned ? ' earned' : ''}`, el('span', 'medal', b.earned ? '★' : '☆'), el('b', '', b.name), el('small', '', b.how))));
+    $('badgeTitle').textContent = `${cat.name}'s milestones`;
+    const earned = MILESTONES.filter((ms) => cat.unlocked[ms.id]).length;
+    const lv = cat.level;
+    $('badgeSummary').textContent = `Level ${lv.n}, ${lv.title}: ${lv.points} purr points${lv.next ? `, ${lv.next.at - lv.points} to ${lv.next.title}` : ''}. ${earned} of ${MILESTONES.length} milestones unlocked. ${cat.streak ? `${plural(cat.streak, 'day')} Happy Cat streak.` : `${cat.happyWeek} Happy Cat ${cat.happyWeek === 1 ? 'day' : 'days'} this week.`}`;
+    $('badges').replaceChildren(...MILESTONES.map((ms) => {
+      const on = cat.unlocked[ms.id];
+      return el('div', `badge-card${on ? ' earned' : ''}`, el('span', 'medal', ms.icon), el('b', '', ms.name),
+        el('small', '', on ? `Unlocked ${dayName(fromDay(on)).replace(/^(Today|Yesterday)$/, (w) => w.toLowerCase())}` : ms.how));
+    }));
     $('scoreTitle').textContent = `${cat.name}'s wellness`;
     const scored = cat.history.filter((h) => h.score != null);
     $('scoreSummary').textContent = scored.length
@@ -841,6 +1030,8 @@ function saveDraft() {
   const f = $('logForm').elements;
   const when = new Date(f.when.value);
   const entry = { id: crypto.randomUUID(), t: (Number.isNaN(when.getTime()) ? new Date() : when).toISOString(), cat: draft.cat, kind: draft.kind };
+  const named = data.cats.find((c) => c.id === draft.cat);
+  if (named) entry.name = named.name;
   const kind = KINDS[draft.kind];
   if (kind.amount === 'minutes') entry.minutes = draft.amount || 0;
   if (kind.amount === 'count') entry.count = draft.amount || 1;
@@ -910,6 +1101,7 @@ function runTool(name, input, m) {
   if (name === 'log_activity') {
     if (!KINDS[input.kind]) return { ok: false, text: `Unknown kind "${input.kind}".` };
     const entry = { id: crypto.randomUUID(), t: new Date().toISOString(), cat, kind: input.kind };
+    if (m.byId[cat]) entry.name = m.byId[cat].name;
     if (input.kind === 'play') entry.minutes = Math.max(0, Math.min(600, input.minutes | 0));
     if (input.kind === 'treat') entry.count = Math.max(1, Math.min(50, input.count | 0));
     if (input.note) entry.note = String(input.note).slice(0, 200);
@@ -919,6 +1111,7 @@ function runTool(name, input, m) {
   if (name === 'add_reminder') {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date || '') || Number.isNaN(fromDay(input.date).getTime())) return { ok: false, text: 'The date must be YYYY-MM-DD.' };
     const item = { id: crypto.randomUUID(), type: 'reminder', cat, text: String(input.text || '').slice(0, 200), date: input.date };
+    if (m.byId[cat]) item.name = m.byId[cat].name;
     if ([1, 3, 6, 12].includes(input.repeat_months)) item.repeat = input.repeat_months;
     if (!item.text) return { ok: false, text: 'The reminder needs a description.' };
     save(CARE_KEY, [...careItems(), item]);
@@ -940,7 +1133,7 @@ function snapshot(m) {
     cats: m.cats.map((c) => ({
       name: c.name, gender: c.gender ?? null, birthday: c.birthday ?? null, came_home: c.adopted ?? null,
       wellness_today: c.wellness, wellness_last_14_days: c.history.map((h) => h.score),
-      happy_cat: { goals_today: c.goals, streak_days: c.streak, happy_days_this_week: c.happyWeek, badges_earned: c.badges.filter((b) => b.earned).map((b) => b.name), treats_today: c.treatsToday },
+      happy_cat: { goals_today: c.goals, streak_days: c.streak, happy_days_this_week: c.happyWeek, level: c.level ? `${c.level.n} ${c.level.title}` : null, purr_points: c.level?.points ?? null, milestones_unlocked: MILESTONES.filter((ms) => c.unlocked?.[ms.id]).map((ms) => ms.name), treats_today: c.treatsToday },
       litter: { last_visit: c.last?.t ?? null, visits_last_24h: c.last24, usual_per_day: +c.perDay.toFixed(1), visits_per_day_last_14: Object.fromEntries(days14.map((k) => [k, c.visits.filter((v) => isoDay(v.when) === k).length])) },
       weight_lb: { this_week: c.weightNow ? +c.weightNow.toFixed(2) : null, about_a_month_ago: c.weightBefore ? +c.weightBefore.toFixed(2) : null, change_pct: c.weightChange == null ? null : +(c.weightChange * 100).toFixed(1), daily_median_last_35_days: dailyWeights(c) },
       flags: c.flags.map((f) => f.text),
@@ -965,7 +1158,7 @@ function systemPrompt(m) {
 
 What you can see, as JSON after these instructions: a Litter-Robot 4 that weighs each cat on every visit (visits and weights per cat; "best guess" visits are ones the weight could not settle), PETLIBRO feeders (meals dispensed for the whole household, not per cat), a PETLIBRO fountain (water drunk by the household, not per cat), and the owner's own log (play, brushing, cuddles, treats, hairballs, not eating, notes) and care reminders. There is no activity, sleep or location sensor; say so if asked about those rather than guessing.
 
-The app's wellness score (0-100) combines litter routine (40%), weight steadiness over a month (40%) and household water (20%). A Happy Cat day means 15 minutes of logged play, some bonding (brushing or cuddles) and a wellness score of 67 or more.
+The app's wellness score (0-100) combines litter routine (40%), weight steadiness over a month (40%) and household water (20%). A Happy Cat day means 15 minutes of logged play (Zoomies), some bonding (Snuggles: cuddles or brushing) and a wellness score of 67 or more (Feeling good). Purr points from logged play, snuggles, Happy Cat days and milestones raise each cat's level (Kitten, Tabby, House Panther, Couch Lion, Purr Royalty, Legendary Loaf). Cheer the owner on about these, warmly and briefly.
 
 How to answer:
 - Keep it short: two to five sentences unless the owner asks for more. Lead with the answer, then the numbers that support it.
@@ -1076,6 +1269,15 @@ function syncTab() {
 window.addEventListener('hashchange', syncTab);
 document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => go(b.dataset.tab)));
 $('refresh').addEventListener('click', loadData);
+$('lockForm').addEventListener('submit', (e) => { e.preventDefault(); unlock(e.target.elements.password.value, e.target.elements.remember.checked); });
+$('lockDevice').addEventListener('click', lockDevice);
+(function splash() {
+  // Plays once per visit; skipped for people who prefer less motion.
+  let seen = false;
+  try { seen = sessionStorage.getItem('cats-splash') === '1'; sessionStorage.setItem('cats-splash', '1'); } catch { /* blocked */ }
+  if (seen || matchMedia('(prefers-reduced-motion: reduce)').matches) hideSplash();
+  else setTimeout(hideSplash, 1900);
+})();
 $('fab').addEventListener('click', () => openLog(view.tab === 'trends' ? view.cat : 'all'));
 $('logCancel').addEventListener('click', () => $('logSheet').close());
 $('logForm').addEventListener('submit', (e) => { e.preventDefault(); saveDraft(); $('logSheet').close(); });
@@ -1117,6 +1319,8 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
     e.preventDefault();
     const f = form.elements;
     const item = { id: crypto.randomUUID(), type: f.type.value, cat: f.cat.value, text: f.text.value.trim(), date: f.date.value };
+    const named = data.cats.find((c) => c.id === item.cat);
+    if (named) item.name = named.name;
     if (!item.text) return;
     if (item.type === 'reminder' && +f.repeat.value) item.repeat = +f.repeat.value;
     f.text.value = '';
