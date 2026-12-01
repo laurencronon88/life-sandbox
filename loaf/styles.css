@@ -517,3 +517,9 @@ body { background: radial-gradient(1200px 600px at 85% -10%, rgb(34 224 107 / 9%
 .form-grid select, .form-grid textarea { font: inherit; font-size: 16px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; color-scheme: dark; }
 .check { display: flex; gap: 8px; align-items: center; font-size: 14px; margin-top: 18px; }
 @media (max-width: 520px) { .form-grid { grid-template-columns: 1fr; } }
+
+.healthline { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; width: 100%; margin-top: 12px; padding: 10px 12px; text-align: left; cursor: pointer;
+  background: var(--soft); border: 1px solid var(--line); border-radius: 12px; }
+.healthline .hl-k { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.healthline .hl-v { font-size: 14px; font-weight: 650; flex: 1; }
+.healthline .tag { margin-left: 0; }

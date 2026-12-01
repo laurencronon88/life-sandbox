@@ -37,6 +37,16 @@ BOOT = """
       { id: 'p4', type: 'Vet visit', cat: d.cats[0].id, name: d.cats[0].name, text: 'Dental cleaning, no extractions', date: at(-210) },
     ],
     'litter-watch-chonk': Object.fromEntries(d.cats.map((c) => [c.name, { bcs: 5, date: at(-3), weight: c.weight, ideal: c.weight, vet: false }])),
+    // Made-up records so the Care tab has something to show. None of this is real.
+    'litter-watch-profiles': Object.fromEntries(d.cats.map((c) => [c.name, { aliases: ['Sample shelter name'], sex: 'Male', neutered: true, description: 'Sample profile for the demo',
+      birthday: '2022-05-01', adopted: '2022-09-10', adoptedFrom: 'Sample Rescue', notes: 'These are made-up demo records.' }])),
+    'litter-watch-records': d.cats.flatMap((c, i) => [
+      { id: `demo-${i}-adopt`, cats: [c.name], kind: 'adoption', title: 'Adopted from Sample Rescue', date: '2022-09-10', certainty: 'documented', sources: [{ label: 'Sample adoption form' }] },
+      { id: `demo-${i}-annual`, cats: [c.name], kind: 'visit', title: 'Annual exam', date: at(-300), certainty: 'documented', clinic: 'Sample Animal Clinic', weightLb: c.weight, vaccines: ['FVRCP', 'Rabies'], tests: ['Fecal test'], sources: [{ label: 'Sample invoice' }] },
+      { id: `demo-${i}-result`, cats: [c.name], kind: 'result', title: 'Fecal test result', date: at(-297), certainty: 'documented', clinic: 'Sample Animal Clinic', results: 'No parasites seen', sources: [{ label: 'Sample lab email' }] },
+      ...(i === 1 ? [{ id: 'demo-1-symptom', cats: [c.name], kind: 'symptom', title: 'Scratching his chin', date: at(-40), certainty: 'owner-report', details: 'Noticed at home. Sample entry.' }] : []),
+    ]).concat([{ id: 'demo-reminder', cats: d.cats.map((c) => c.name), kind: 'reminder', title: 'Sample clinic reminder', date: at(-20), certainty: 'documented', clinic: 'Sample Animal Clinic', historical: false,
+      due: [{ date: at(65), item: 'Annual exam' }, { date: at(65), item: 'Rabies vaccine' }], sources: [{ label: 'Sample reminder email' }] }]),
   };
 })();
 """ % sample.replace("</", "<\\/")
