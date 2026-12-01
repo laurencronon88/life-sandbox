@@ -12,13 +12,12 @@ from attribution import iso
 
 random.seed(7)
 now = datetime.now(timezone.utc).replace(microsecond=0)
-cats = [{"id": "c0ffee01", "name": "Miso", "weight": 10.3, "gender": "male"},
-        {"id": "c0ffee02", "name": "Juniper", "weight": 10.8, "gender": "male"}]
+cats = [{"id": "c0ffee01", "name": "Walter", "weight": 11.6, "gender": "male"},
+        {"id": "c0ffee02", "name": "Wylie", "weight": 12.1, "gender": "male"}]
 robot_weights, histories = [], {c["id"]: [] for c in cats}
 for day in range(40):
     for cat in cats:
-        # Miso slowly loses weight, to show the weight-trend check.
-        base = cat["weight"] + (0.03 * day if cat["name"] == "Miso" else 0)
+        base = cat["weight"]
         for _ in range(random.choice([2, 3, 3, 4])):
             ts = now - timedelta(days=day, hours=random.uniform(0, 24))
             weight = round(random.gauss(base, 0.1), 1)
@@ -39,15 +38,15 @@ devices = [
      "food_ok": True, "desiccant_days": 12, "battery": None},
     {"id": "feed0002", "name": "Office feeder", "model": "Granary Smart Feeder", "online": True,
      "kind": "feeder", "meals_today": 2, "portions_today": 4, "eating_times_today": None,
-     "food_ok": False, "desiccant_days": 3, "battery": None},
+     "food_ok": True, "desiccant_days": 18, "battery": None},
     {"id": "font0001", "name": "Fountain", "model": "Dockstream Smart Fountain", "online": True,
-     "kind": "fountain", "water_ml_today": 150, "water_level": 46, "filter_days": 9, "cleaning_days": 2},
+     "kind": "fountain", "water_ml_today": 120, "water_level": 64, "filter_days": 9, "cleaning_days": 2},
 ]
 feeding = {}
 for day in range(30, 0, -1):
     then = now - timedelta(days=day)
     past = [dict(d) for d in devices]
-    past[2]["water_ml_today"] = random.randint(170, 230) if day > 1 else 340
+    past[2]["water_ml_today"] = random.randint(180, 230)
     meals = [{"t": iso(then.replace(hour=h, minute=0, second=0)), "device": d["id"], "portions": 2}
              for d in past[:2] for h in (12, 23)]
     feeding = petlibro.merge_feeding(feeding, past, meals, then, "America/New_York")

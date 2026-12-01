@@ -24,14 +24,14 @@ BOOT = """
   for (const m of d.feeding.meals) m.t = move(m.t);
   const rows = Object.values(d.feeding.daily);
   d.feeding.daily = Object.fromEntries(rows.map((row, i) => [day(new Date(Date.now() - (rows.length - 1 - i) * 864e5)), row]));
-  d.note = 'Preview with made-up cats and data. Nothing here comes from real devices.';
+  d.note = true;
   window.LITTER_WATCH_PREVIEW = d;
   try {
     if (!localStorage.getItem('litter-watch-care')) {
       const at = (n) => day(new Date(Date.now() + n * 864e5));
       localStorage.setItem('litter-watch-care', JSON.stringify([
         { id: 'p1', type: 'reminder', cat: 'all', text: 'Flea and tick treatment', date: at(3), repeat: 1 },
-        { id: 'p5', type: 'reminder', cat: d.cats[0].id, text: 'Weigh-in follow-up with vet', date: at(9) },
+        { id: 'p5', type: 'reminder', cat: d.cats[0].id, text: 'Nail trim', date: at(9) },
         { id: 'p2', type: 'reminder', cat: d.cats[1].id, text: 'Annual checkup', date: at(40), repeat: 12 },
         { id: 'p3', type: 'Vaccine', cat: d.cats[0].id, text: 'Rabies booster', date: at(-95) },
         { id: 'p4', type: 'Vet visit', cat: d.cats[0].id, text: 'Dental cleaning, no extractions', date: at(-210) },

@@ -305,11 +305,11 @@ function renderHeader(m) {
   const late = Object.entries(data.sources || { whisker: data.updated })
     .filter(([, at]) => (m.now - new Date(at)) / 60000 > STALE_MINUTES)
     .map(([key, at]) => `${names[key] || key} (last update ${dayName(new Date(at))}, ${timeFmt.format(new Date(at))})`);
+  const sample = data.note || data.demo;
+  if (sample) $('updated').textContent = 'Sample numbers until the devices are connected';
   const banner = $('banner');
-  banner.hidden = !(data.note || data.demo || late.length);
-  banner.textContent = data.note || (data.demo
-    ? 'Sample data. Your own cats appear here once the collector has run with your logins (see the README).'
-    : `Out of date: ${late.join('; ')}.`);
+  banner.hidden = sample || !late.length;
+  banner.textContent = `Out of date: ${late.join('; ')}.`;
 }
 
 function meter(label, value, detail) {
@@ -325,7 +325,7 @@ function catCard(cat, m) {
   const card = el('article', 'catcard',
     el('div', 'catcard-head', avatar(cat), el('span', 'catname', cat.name), el('span', `zoneword ${zone(w.score)}`, ZONE_WORD[zone(w.score)])),
     el('div', 'hero', ring(w.score), el('div', 'meters',
-      meter('Litter routine', w.parts.litter, `${cat.last24} in 24h · usual ${cat.perDay.toFixed(1)}`),
+      meter('Litter routine', w.parts.litter, `${cat.last24} vs ${cat.perDay.toFixed(1)} usual`),
       meter('Weight', w.parts.weight, cat.weightNow ? `${cat.weightNow.toFixed(1)} lb · ${trendWord(cat)}` : 'no weigh-ins yet'),
       meter('Hydration', w.parts.hydration, m.water ? 'household' : 'no fountain data'),
     )),
