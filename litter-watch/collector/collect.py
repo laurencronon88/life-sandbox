@@ -1,6 +1,8 @@
-"""Fetch Litter-Robot 4 visits from the Whisker account and write visits.json.
+"""Fetch Litter-Robot 4 visits (Whisker) and feeder/fountain data (PETLIBRO).
 
-Usage: WHISKER_EMAIL=... WHISKER_PASSWORD=... python collect.py path/to/visits.json
+Usage: python collect.py path/to/visits.json
+Needs WHISKER_EMAIL and WHISKER_PASSWORD. PETLIBRO_EMAIL and PETLIBRO_PASSWORD
+are optional; without them the feeders and fountain are skipped.
 """
 
 from __future__ import annotations
@@ -13,7 +15,8 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from attribution import assign_unknown, build_visits, merge, public_id
+import petlibro
+from attribution import assign_unknown, build_visits, iso, merge, public_id
 
 WEIGHT_EVENT = re.compile(r"Pet Weight Recorded: ([\d.]+)")
 
@@ -60,27 +63,49 @@ async def fetch() -> tuple[list[dict], list[dict], list, dict]:
         await account.disconnect()
 
 
-def main(path: Path) -> None:
+def collect_litter(data: dict, now: datetime) -> None:
     robots, cats, robot_weights, histories = asyncio.run(fetch())
     if not robots:
-        sys.exit("No Litter-Robot 4 found on this Whisker account.")
-    now = datetime.now(timezone.utc)
-    old = json.loads(path.read_text())["visits"] if path.exists() else []
-    visits = merge(old, build_visits(robot_weights, histories), now)
+        raise RuntimeError("No Litter-Robot 4 found on this Whisker account.")
+    visits = merge(data.get("visits", []), build_visits(robot_weights, histories), now)
     refs = assign_unknown(visits, cats)
     for cat in cats:
         cat["typical_weight"] = refs.get(cat["id"])
-
-    changed = visits != old
-    if changed or not path.exists():
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(json.dumps(
-            {"updated": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "robots": robots,
-             "cats": cats, "visits": visits}, indent=1) + "\n")
-    print(f"{len(robots)} robot(s), {len(cats)} cat(s), "
+    data.update(robots=robots, cats=cats, visits=visits)
+    print(f"Whisker: {len(robots)} robot(s), {len(cats)} cat(s), "
           f"{len(robot_weights)} robot weight events, "
           f"{sum(len(h) for h in histories.values())} Whisker-assigned entries, "
-          f"{len(visits)} visits stored, changed={changed}")
+          f"{len(visits)} visits stored")
+
+
+def collect_feeding(data: dict, now: datetime) -> None:
+    tz = os.environ.get("TIMEZONE") or "America/New_York"
+    devices, meals = asyncio.run(petlibro.fetch(tz))
+    data["feeding"] = petlibro.merge_feeding(data.get("feeding", {}), devices, meals, now, tz)
+
+
+def main(path: Path) -> None:
+    now = datetime.now(timezone.utc)
+    data = json.loads(path.read_text()) if path.exists() else {}
+    data.setdefault("robots", []), data.setdefault("cats", []), data.setdefault("visits", [])
+    sources = data.setdefault("sources", {})
+    jobs = {"whisker": collect_litter}
+    if os.environ.get("PETLIBRO_EMAIL"):
+        jobs["petlibro"] = collect_feeding
+    failed = []
+    for name, job in jobs.items():
+        # One service being down must not stop the other from updating.
+        try:
+            job(data, now)
+            sources[name] = iso(now)
+        except Exception as err:  # noqa: BLE001
+            failed.append(name)
+            print(f"{name} failed: {type(err).__name__}: {err}", file=sys.stderr)
+    data["updated"] = iso(now)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data, indent=1) + "\n")
+    if failed:
+        sys.exit(f"Failed: {', '.join(failed)}")
 
 
 if __name__ == "__main__":

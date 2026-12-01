@@ -20,14 +20,24 @@ jobs:
           cache: pip
           cache-dependency-path: litter-watch/collector/requirements.txt
       - run: pip install -r litter-watch/collector/requirements.txt
-      - name: Check out the data branch
+      - name: Fetch the current data
         env:
           REMOTE: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
         run: bash litter-watch/collector/data-branch.sh open "$REMOTE" "$RUNNER_TEMP/data"
-      - name: Fetch visits from Whisker
+      - name: Read the Litter-Robot, feeders and fountain
+        id: collect
+        continue-on-error: true
         env:
           WHISKER_EMAIL: ${{ secrets.WHISKER_EMAIL }}
           WHISKER_PASSWORD: ${{ secrets.WHISKER_PASSWORD }}
+          PETLIBRO_EMAIL: ${{ secrets.PETLIBRO_EMAIL }}
+          PETLIBRO_PASSWORD: ${{ secrets.PETLIBRO_PASSWORD }}
+          TIMEZONE: ${{ vars.TIMEZONE }}
         run: python litter-watch/collector/collect.py "$RUNNER_TEMP/data/visits.json"
-      - name: Publish new visits
-        run: bash litter-watch/collector/data-branch.sh save "$RUNNER_TEMP/data"
+      - name: Publish
+        env:
+          REMOTE: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
+        run: bash litter-watch/collector/data-branch.sh save "$REMOTE" "$RUNNER_TEMP/data"
+      - name: Report a failed service
+        if: steps.collect.outcome == 'failure'
+        run: exit 1

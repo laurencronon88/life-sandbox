@@ -65,11 +65,14 @@ function render() {
 
   $('updated').textContent = `Updated ${ago(updated)} · ${timeFmt.format(updated)}`;
   const banner = $('banner');
-  const stale = (now - updated) / 60000 > STALE_MINUTES;
-  banner.hidden = !(data.demo || stale);
+  const names = { whisker: 'Litter-Robot', petlibro: 'feeders and fountain' };
+  const late = Object.entries(data.sources || { whisker: data.updated })
+    .filter(([, at]) => (now - new Date(at)) / 60000 > STALE_MINUTES)
+    .map(([key, at]) => `${names[key] || key} (last update ${dayFmt.format(new Date(at))}, ${timeFmt.format(new Date(at))})`);
+  banner.hidden = !(data.demo || late.length);
   banner.textContent = data.demo
-    ? 'Sample data. Your own visits appear here once the collector has run with your Whisker login (see the README).'
-    : `No update from the collector since ${dayFmt.format(updated)}, ${timeFmt.format(updated)}. The visits below may be out of date.`;
+    ? 'Sample data. Your own cats appear here once the collector has run with your logins (see the README).'
+    : `Out of date: ${late.join('; ')}.`;
 
   $('robot').replaceChildren(...data.robots.flatMap((r) => [
     el('span', 'chip', `${r.name}: ${r.online ? r.status : 'offline'}`),
@@ -78,6 +81,8 @@ function render() {
   ]));
 
   // Cat cards
+  const health = [];
+  const median = (xs) => { const a = [...xs].sort((x, y) => x - y); return a[Math.floor(a.length / 2)]; };
   const today = dayKey(now);
   const weekAgo = now - 7 * 864e5;
   $('cats').replaceChildren(...cats.map((cat) => {
@@ -95,8 +100,16 @@ function render() {
       const cell = el('div'); cell.append(el('dt', '', k), el('dd', '', v)); dl.append(cell);
     }
     card.append(dl);
-    if (last && now - last.when > 24 * 36e5) card.append(el('p', 'note', 'No visit recorded in over 24 hours.'));
-    else if (perDay >= 1 && todayCount >= Math.max(perDay * 2, perDay + 3)) card.append(el('p', 'note', `${todayCount} visits today, about double the usual.`));
+    if (last && now - last.when > 24 * 36e5) health.push(`${cat.name} has no litter box visit recorded in over 24 hours.`);
+    else if (perDay >= 1 && todayCount >= Math.max(perDay * 2, perDay + 3)) health.push(`${cat.name} has used the litter box ${todayCount} times today, about double the usual ${perDay.toFixed(1)}.`);
+    // Weight trend: this week against about a month ago, using only visits we are sure of.
+    const sure = mine.filter((v) => !v.guess);
+    const recent = sure.filter((v) => now - v.when < 7 * 864e5).map((v) => v.weight);
+    const before = sure.filter((v) => now - v.when > 21 * 864e5 && now - v.when < 35 * 864e5).map((v) => v.weight);
+    if (recent.length >= 5 && before.length >= 5) {
+      const change = (median(recent) - median(before)) / median(before);
+      if (Math.abs(change) >= 0.05) health.push(`${cat.name}'s weight is ${change < 0 ? 'down' : 'up'} ${Math.abs(change * 100).toFixed(0)}% in about a month (${median(before).toFixed(1)} to ${median(recent).toFixed(1)} lb).`);
+    }
     return card;
   }));
 
@@ -127,6 +140,13 @@ function render() {
     return item;
   }));
 
+  for (const r of data.robots) {
+    if (!r.online) health.push(`${r.name} is offline.`);
+    if (r.waste_drawer_level >= 80) health.push(`${r.name}'s waste drawer is ${r.waste_drawer_level}% full.`);
+  }
+  renderFeeding(health);
+  $('health').replaceChildren(...(health.length ? health.map((t) => el('li', 'flag', t)) : [el('li', 'clear', 'Nothing unusual right now.')]));
+
   // Visit log
   const log = $('log');
   log.replaceChildren();
@@ -156,6 +176,74 @@ function render() {
     log.append(row);
   }
   $('more').hidden = visits.length <= shown;
+}
+
+function renderFeeding(health) {
+  const feeding = data.feeding;
+  $('feeding').hidden = !feeding;
+  if (!feeding) return;
+  const days = (n) => `${n} day${n === 1 ? '' : 's'}`;
+  const lastMeal = {};
+  for (const m of feeding.meals) lastMeal[m.device] ??= new Date(m.t);
+
+  $('devices').replaceChildren(...feeding.devices.map((d) => {
+    const card = el('article', 'cat');
+    card.style.setProperty('--cat', d.kind === 'fountain' ? 'var(--c1)' : 'var(--c3)');
+    card.append(el('h3', '', d.name));
+    let stats;
+    if (d.kind === 'fountain') {
+      card.append(el('p', 'ago', d.water_ml_today != null ? `${d.water_ml_today} ml` : '–'), el('p', 'muted small', 'drunk today'));
+      stats = [['Water level', d.water_level != null ? `${d.water_level}%` : '–'], ['Filter', d.filter_days != null ? days(d.filter_days) : '–'], ['Cleaning', d.cleaning_days != null ? days(d.cleaning_days) : '–']];
+      if (d.water_level != null && d.water_level <= 20) health.push(`${d.name} is down to ${d.water_level}% water.`);
+      if (d.filter_days != null && d.filter_days <= 0) health.push(`${d.name}'s filter is due for replacement.`);
+      if (d.cleaning_days != null && d.cleaning_days <= 0) health.push(`${d.name} is due for cleaning.`);
+    } else {
+      const last = lastMeal[d.id];
+      card.append(el('p', 'ago', last ? ago(last) : 'No meals yet'), el('p', 'muted small', last ? `Last meal dispensed at ${timeFmt.format(last)}` : 'No dispensed meal on record'));
+      stats = [['Meals today', d.meals_today ?? '–'], ['Portions today', d.portions_today ?? '–'], ['Food', d.food_ok == null ? '–' : d.food_ok ? 'OK' : 'Low']];
+      if (d.food_ok === false) health.push(`${d.name} is low on food.`);
+      if (d.desiccant_days != null && d.desiccant_days <= 0) health.push(`${d.name}'s desiccant is due for replacement.`);
+    }
+    if (!d.online) health.push(`${d.name} is offline.`);
+    const dl = el('dl');
+    for (const [k, v] of stats) { const cell = el('div'); cell.append(el('dt', '', k), el('dd', '', v)); dl.append(cell); }
+    card.append(dl);
+    return card;
+  }));
+
+  // Water per day. The newest row is the day still in progress.
+  const fountains = new Set(feeding.devices.filter((d) => d.kind === 'fountain').map((d) => d.id));
+  const rows = Object.entries(feeding.daily).map(([date, devs]) => [date, Object.entries(devs).reduce((sum, [id, t]) => sum + (fountains.has(id) ? t.water_ml || 0 : 0), 0)]);
+  const shownRows = rows.slice(-14);
+  const max = Math.max(1, ...shownRows.map((r) => r[1]));
+  $('water').replaceChildren(...shownRows.map(([date, ml]) => {
+    const col = el('div', 'day');
+    const stack = el('div', 'stack');
+    const bar = el('i'); bar.style.height = `${(ml / max) * 92}px`; bar.style.setProperty('--cat', 'var(--c1)');
+    stack.append(bar);
+    const [, m, d] = date.split('-');
+    col.append(el('b', '', ml || ''), stack, el('span', '', `${+m}/${+d}`));
+    return col;
+  }));
+  const full = rows.slice(0, -1);
+  if (fountains.size && full.length >= 5) {
+    const [, latest] = full[full.length - 1];
+    const prior = full.slice(-8, -1).map((r) => r[1]);
+    const usual = prior.reduce((a, b) => a + b, 0) / prior.length;
+    if (usual > 0 && latest >= usual * 1.5) health.push(`Water intake jumped: ${latest} ml on the last full day against a usual ${Math.round(usual)} ml.`);
+    else if (usual > 0 && latest <= usual * 0.6) health.push(`Water intake dropped: ${latest} ml on the last full day against a usual ${Math.round(usual)} ml.`);
+  }
+
+  const deviceName = Object.fromEntries(feeding.devices.map((d) => [d.id, d.name]));
+  $('meals').replaceChildren(...feeding.meals.slice(0, 8).map((m) => {
+    const when = new Date(m.t);
+    const row = el('div', 'visit plain');
+    const who = el('span', 'who', deviceName[m.device] || 'Feeder');
+    if (m.cat) who.append(el('span', 'tag set', m.cat));
+    row.append(el('span', 'time wide', `${dayKey(when) === dayKey(new Date()) ? 'Today' : `${when.getMonth() + 1}/${when.getDate()}`} ${timeFmt.format(when)}`), who,
+      el('span', 'lbs', m.portions != null ? `${m.portions} portion${m.portions === 1 ? '' : 's'}` : ''));
+    return row;
+  }));
 }
 
 $('more').addEventListener('click', () => { shown += 100; render(); });
