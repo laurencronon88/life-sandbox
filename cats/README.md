@@ -13,6 +13,8 @@ On a phone, open the page and choose Add to Home Screen (Safari's Share menu, or
 
 Live page: https://laurencronon88.github.io/life-sandbox/cats/ (the old `/litter-watch/` address forwards here)
 
+Demo, with sample numbers and its own separate saved data: https://laurencronon88.github.io/life-sandbox/cats/demo/ (built by `python3 build-preview.py demo/index.html`; rebuild it after changing the app).
+
 ## How it works
 
 1. A scheduled GitHub Action (`.github/workflows/cats-collect.yml`) runs every 15 minutes. It signs in to Whisker and PETLIBRO and reads the devices. It only reads; it never changes a setting or dispenses food.
