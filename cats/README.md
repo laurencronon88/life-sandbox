@@ -69,7 +69,7 @@ Each cat gets a 0â€“100 score each day, coloured green (67 and up), yellow (34â€
 - **Weight, 40%:** this week's weight against about a month earlier. A change of 1% or less scores full; 5% scores zero.
 - **Hydration, 20%:** household water on the last full day against the week before. Within 20% scores full; 60% off scores zero. The fountain cannot tell cats apart, so both cats share this part.
 
-Parts without enough data are left out and the rest re-weighted. It summarises these signals; it is not a medical score.
+Parts without enough data are left out and the rest re-weighted. For a cat whose Whisker profile says indoor/outdoor, a quiet litter box day scores 40% instead of zero, and the no-visit alert says he may be going outside, since he can also go in the garden. Breed and indoor/outdoor come from the Whisker profile and show under each cat's name. It summarises these signals; it is not a medical score.
 
 ## Health check
 
