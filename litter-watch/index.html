@@ -19,8 +19,7 @@
 <div class="app">
   <header class="top">
     <div>
-      <p id="greeting" class="eyebrow">Hello</p>
-      <h1 id="headline">Checking in…</h1>
+      <p class="brand"><span aria-hidden="true">///</span> Cat Check-in</p>
       <p id="updated" class="muted small"></p>
     </div>
     <button type="button" id="refresh" class="iconbtn" aria-label="Refresh">
@@ -51,11 +50,19 @@
 
   <main>
     <section id="tab-today">
+      <figure class="hero" id="hero">
+        <img id="heroImg" alt="">
+        <figcaption>
+          <p id="greeting" class="eyebrow">Hello</p>
+          <h1 id="headline">Checking in…</h1>
+          <p id="story" class="story"></p>
+        </figcaption>
+      </figure>
       <div id="catCards" class="catcards"></div>
       <div id="homeTiles" class="tiles"></div>
-      <h2>Needs attention</h2>
+      <h2>Worth a look</h2>
       <ul id="alerts" class="alerts"></ul>
-      <h2>Last 24 hours</h2>
+      <h2>Their last 24 hours</h2>
       <ol id="timeline" class="list"></ol>
       <button type="button" id="moreEvents" class="secondary spaced" hidden></button>
       <h2>Coming up</h2>

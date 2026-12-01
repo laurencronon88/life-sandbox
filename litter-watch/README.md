@@ -2,7 +2,7 @@
 
 A phone-first wellness app for the cats, built on their Litter-Robot 4, PETLIBRO feeders and PETLIBRO fountain. (The folder is still called `litter-watch`, so the link has not changed.)
 
-- **Today:** a card per cat with a daily wellness score ring, time since the last litter box visit, visits against the usual, weight trend, household water and food, anything that needs attention, the last 24 hours and upcoming reminders.
+- **Today:** a photo of the boys with a one-line story of their day, then a card per cat with his wellness score ring drawn around his face, any birthday or gotcha day coming up, time since the last litter box visit, visits against the usual, weight trend, household water and food, anything that needs attention, the last 24 hours and upcoming reminders.
 - **Trends:** per-cat weight over two months, litter box visits per day, household water per day, and the full visit log.
 - **Care:** vet visits, vaccines, medications and reminders.
 - **Devices:** the Litter-Robot, feeders and fountain, with supply levels and recent meals.
@@ -19,6 +19,10 @@ Live page: https://laurencronon88.github.io/life-sandbox/litter-watch/
 4. The result is pushed to the `litter-watch-data` branch as `visits.json`, which the page reads. Until that branch exists, the page shows `data/sample.json` with sample numbers and a note saying so.
 
 Tapping a visit in the log changes whose it was. Corrections are stored in that browser only.
+
+## Photos
+
+`assets/walter-and-wylie.jpg` is the photo at the top of Today, and `assets/walter.jpg` and `assets/wylie.jpg` are the faces inside the rings. `PHOTOS` at the top of `app.js` matches photos to cats by first name. Birthdays and gotcha days come from the Whisker pet profiles when they are filled in.
 
 ## Wellness score
 

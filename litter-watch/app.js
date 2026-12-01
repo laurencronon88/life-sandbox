@@ -9,6 +9,10 @@ const FIX_KEY = 'litter-watch-corrections';
 const CARE_KEY = 'litter-watch-care';
 const DAY = 864e5;
 const TABS = ['today', 'trends', 'care', 'devices'];
+// Photos of the cats, matched by first name (case does not matter).
+const PHOTOS = { walter: 'assets/walter.jpg', wylie: 'assets/wylie.jpg' };
+const HERO_PHOTO = 'assets/walter-and-wylie.jpg';
+const photoFor = (cat) => PHOTOS[(cat.name || '').trim().split(/\s+/)[0].toLowerCase()];
 const REPEATS = { 1: 'monthly', 3: 'every 3 months', 6: 'every 6 months', 12: 'yearly' };
 
 // ---------- helpers ----------
@@ -132,8 +136,9 @@ function scoreAt(cat, end, water) {
 const zone = (score) => (score == null ? 'none' : score >= 67 ? 'green' : score >= 34 ? 'yellow' : 'red');
 const ZONE_WORD = { green: 'Thriving', yellow: 'Fair', red: 'Low', none: 'Not enough data' };
 
-function ring(score, size = 132) {
-  const stroke = Math.round(size * 0.085), r = (size - stroke) / 2, c = 2 * Math.PI * r;
+function ring(score, cat, size = 128) {
+  // The wellness ring drawn around the cat's own face.
+  const stroke = Math.round(size * 0.075), r = (size - stroke) / 2, c = 2 * Math.PI * r;
   const box = el('div', `ring ${zone(score)}`);
   box.style.width = box.style.height = `${size}px`;
   const art = svg('svg', { viewBox: `0 0 ${size} ${size}`, width: size, height: size, 'aria-hidden': 'true' });
@@ -142,10 +147,34 @@ function ring(score, size = 132) {
     cx: size / 2, cy: size / 2, r, class: 'fill', 'stroke-width': stroke, fill: 'none', 'stroke-linecap': 'round',
     'stroke-dasharray': `${(c * (score ?? 0)) / 100} ${c}`, transform: `rotate(-90 ${size / 2} ${size / 2})`,
   }));
-  box.append(art, el('div', 'ring-label', el('span', 'ring-num', score == null ? '–' : `${score}%`), el('span', 'ring-cap', 'Wellness')));
+  const face = avatar(cat, 'face');
+  const inner = size - stroke * 2 - 10;
+  face.style.width = face.style.height = `${inner}px`;
+  box.append(art, face);
   box.setAttribute('role', 'img');
-  box.setAttribute('aria-label', score == null ? 'Wellness score not available yet' : `Wellness score ${score} percent`);
+  box.setAttribute('aria-label', score == null ? `${cat.name}: wellness score not available yet` : `${cat.name}: wellness score ${score} percent`);
   return box;
+}
+
+// Birthdays and "gotcha days", from the Whisker pet profile when filled in.
+function milestones(cat, now) {
+  const start0 = new Date(now); start0.setHours(0, 0, 0, 0);
+  const out = [];
+  for (const [key, kind] of [['birthday', 'birthday'], ['adopted', 'gotcha']]) {
+    if (!cat[key]) continue;
+    const first = fromDay(cat[key]);
+    const next = new Date(now.getFullYear(), first.getMonth(), first.getDate());
+    if (next < start0) next.setFullYear(next.getFullYear() + 1);
+    const years = next.getFullYear() - first.getFullYear();
+    if (years < 1) continue;
+    const days = Math.round((next - start0) / DAY);
+    out.push({
+      kind, date: next, days, years,
+      text: kind === 'birthday' ? `${cat.name} turns ${years}` : `${plural(years, 'year')} since ${cat.name} came home`,
+      now: kind === 'birthday' ? `${years - 1} years old` : `Home for ${plural(years - 1, 'year')}`,
+    });
+  }
+  return out;
 }
 
 // ---------- model: everything the screens show, worked out once ----------
@@ -247,7 +276,10 @@ function model() {
 
 // ---------- shared pieces ----------
 function avatar(cat, size = '') {
-  const a = el('span', `avatar ${size}`, (cat.name || '?').trim()[0].toUpperCase());
+  const photo = photoFor(cat);
+  const a = el('span', `avatar ${size}${photo ? ' photo' : ''}`);
+  if (photo) { const img = el('img'); img.src = photo; img.alt = ''; a.append(img); }
+  else a.append((cat.name || '?').trim()[0].toUpperCase());
   a.style.setProperty('--cat', cat.color);
   a.setAttribute('aria-hidden', 'true');
   return a;
@@ -289,22 +321,43 @@ function render() {
   $('badge').textContent = m.flags.length;
 }
 
+const joinNames = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}`);
+
+function storyFor(m, names) {
+  const today = m.cats.flatMap((c) => milestones(c, m.now)).filter((x) => x.days === 0).map((x) => `${x.text} today!`);
+  const since = m.now - DAY;
+  const visits = m.visits.filter((v) => v.when >= since).length;
+  const meals = new Set((data.feeding?.meals || []).filter((meal) => new Date(meal.t) >= since).map((meal) => meal.t.slice(0, 16))).size;
+  const counts = [plural(visits, 'litter box visit'), meals ? plural(meals, 'meal') : null].filter(Boolean).join(' and ');
+  if (m.flags.length) {
+    const first = m.flags[0];
+    const rest = m.flags.length > 1 ? ` Plus ${plural(m.flags.length - 1, 'other thing')} below.` : '';
+    return [...today, `${first.cat ? `${first.cat.name}: ` : ''}${first.text}.${rest}`].join(' ');
+  }
+  const pronoun = m.cats.length === 1 ? 'He is' : "They're";
+  return [...today, `${pronoun} eating, drinking and using the litter box like ${m.cats.length === 1 ? 'himself' : 'themselves'}. ${counts} in the last day.`].join(' ');
+}
+
 function renderHeader(m) {
   const h = m.now.getHours();
-  $('greeting').textContent = h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
-  const genders = new Set(m.cats.map((c) => c.gender));
-  const group = m.cats.length === 1 ? `${m.cats[0].name} is`
-    : genders.size === 1 && genders.has('male') ? 'The boys are'
-      : genders.size === 1 && genders.has('female') ? 'The girls are' : 'Everyone is';
+  const names = joinNames(m.cats.map((c) => c.name));
+  document.title = names ? `${names} · Cat Check-in` : 'Cat Check-in';
+  $('greeting').textContent = h < 5 ? 'Late night check-in' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
+  const flaggedCats = new Set(m.flags.map((f) => f.cat));
   const n = m.flags.length;
-  $('headline').textContent = n ? `${plural(n, 'thing')} to check` : `${group} doing well`;
-  $('updated').title = '';
+  $('headline').textContent = !n ? `${names} ${m.cats.length === 1 ? 'is' : 'are'} doing well`
+    : flaggedCats.size === 1 && [...flaggedCats][0] ? `${[...flaggedCats][0].name} could use a little attention`
+      : `${plural(n, 'thing')} to check on`;
+  $('story').textContent = storyFor(m, names);
+  const hero = $('hero');
+  hero.classList.toggle('nophoto', !HERO_PHOTO);
+  if (HERO_PHOTO && $('heroImg').getAttribute('src') !== HERO_PHOTO) { $('heroImg').src = HERO_PHOTO; $('heroImg').alt = `${names} together`; }
   $('updated').textContent = `Updated ${ago(new Date(data.updated))}`;
 
-  const names = { whisker: 'Litter-Robot', petlibro: 'feeders and fountain' };
+  const sourceNames = { whisker: 'Litter-Robot', petlibro: 'feeders and fountain' };
   const late = Object.entries(data.sources || { whisker: data.updated })
     .filter(([, at]) => (m.now - new Date(at)) / 60000 > STALE_MINUTES)
-    .map(([key, at]) => `${names[key] || key} (last update ${dayName(new Date(at))}, ${timeFmt.format(new Date(at))})`);
+    .map(([key, at]) => `${sourceNames[key] || key} (last update ${dayName(new Date(at))}, ${timeFmt.format(new Date(at))})`);
   const sample = data.note || data.demo;
   if (sample) $('updated').textContent = 'Sample numbers until the devices are connected';
   const banner = $('banner');
@@ -322,13 +375,19 @@ function meter(label, value, detail) {
 }
 function catCard(cat, m) {
   const w = cat.wellness;
-  const card = el('article', 'catcard',
-    el('div', 'catcard-head', avatar(cat), el('span', 'catname', cat.name), el('span', `zoneword ${zone(w.score)}`, ZONE_WORD[zone(w.score)])),
-    el('div', 'hero', ring(w.score), el('div', 'meters',
+  const z = zone(w.score);
+  const notes = milestones(cat, m.now).map((x) => (x.days === 0 ? `Today: ${x.text}!` : x.days <= 60 ? `${x.text} in ${plural(x.days, 'day')}` : x.now));
+  const card = el('article', `catcard ${z}`,
+    el('div', 'catcard-head', ring(w.score, cat),
+      el('div', 'who',
+        el('span', 'catname', cat.name),
+        el('span', 'score', el('b', '', w.score == null ? '–' : `${w.score}%`), el('span', '', 'Wellness')),
+        el('span', `zoneword ${z}`, ZONE_WORD[z]),
+        notes.length ? el('span', 'milestone', notes.join(' · ')) : null)),
+    el('div', 'meters',
       meter('Litter routine', w.parts.litter, `${cat.last24} vs ${cat.perDay.toFixed(1)} usual`),
       meter('Weight', w.parts.weight, cat.weightNow ? `${cat.weightNow.toFixed(1)} lb · ${trendWord(cat)}` : 'no weigh-ins yet'),
-      meter('Hydration', w.parts.hydration, m.water ? 'household' : 'no fountain data'),
-    )),
+      meter('Hydration', w.parts.hydration, m.water ? 'shared fountain' : 'no fountain data')),
     stats([
       ['Last visit', cat.last ? ago(cat.last.when, true) : '–', cat.last ? `${timeFmt.format(cat.last.when)}${cat.last.guess ? ' · best guess' : ''}` : ''],
       ['Visits today', cat.today, `usual ${cat.perDay.toFixed(1)}`],
@@ -362,14 +421,14 @@ function renderToday(m) {
 
   $('alerts').replaceChildren(...(m.flags.length
     ? m.flags.map((f) => el('li', 'alert', f.cat ? avatar(f.cat, 'sm') : el('span', 'avatar sm home', '!'), el('span', '', f.cat ? el('b', '', `${f.cat.name}: `) : null, f.text)))
-    : [el('li', 'allclear', 'Nothing needs your attention right now.')]));
+    : [el('li', 'allclear', 'Nothing to worry about. Go give them a chin scratch.')]));
 
   const since = m.now - DAY;
   const deviceName = Object.fromEntries((data.feeding?.devices || []).map((d) => [d.id, d.name]));
   const events = [
     ...m.visits.filter((v) => v.when >= since).map((v) => ({
       when: v.when, color: v.cat ? v.cat.color : 'var(--unknown)',
-      text: v.cat ? `${v.cat.name} used the litter box` : 'Litter box visit, cat unknown',
+      text: v.cat ? `${v.cat.name} visited the litter box` : 'Litter box visit, cat unknown',
       detail: `${v.weight.toFixed(1)} lb${v.guess && v.cat ? ' · best guess' : ''}`,
     })),
     ...Object.values((data.feeding?.meals || []).filter((meal) => new Date(meal.t) >= since).reduce((groups, meal) => {
@@ -381,7 +440,7 @@ function renderToday(m) {
       const amount = portions.size === 1 && group[0].portions != null ? plural(group[0].portions, 'portion') + (group.length > 1 ? ' each' : '') : 'a meal';
       return {
         when: new Date(group[0].t), color: 'var(--food)',
-        text: `Meal served: ${amount}`,
+        text: `Mealtime: ${amount}`,
         detail: [names.join(' and '), ...group.map((meal) => meal.cat).filter(Boolean)].join(' · '),
       };
     }),
@@ -394,8 +453,12 @@ function renderToday(m) {
     return el('li', 'row', el('span', 't', timeFmt.format(e.when)), dot, el('span', 'what', e.text, e.detail ? el('span', 'detail', e.detail) : null));
   }) : [el('li', 'empty', 'Nothing recorded in the last 24 hours.')]));
 
-  $('upcoming').replaceChildren(...(m.care.upcoming.length
-    ? m.care.upcoming.slice(0, 4).map((item) => el('div', 'row', el('span', 't wide', monthDay.format(fromDay(item.date))), el('span', 'what', item.text, el('span', 'detail', m.byId[item.cat]?.name || 'All cats'))))
+  const coming = [
+    ...m.care.upcoming.map((item) => ({ date: fromDay(item.date), text: item.text, detail: m.byId[item.cat]?.name || 'Both boys' })),
+    ...m.cats.flatMap((c) => milestones(c, m.now)).filter((x) => x.days > 0 && x.days <= 30).map((x) => ({ date: x.date, text: x.text, detail: x.kind === 'birthday' ? 'Birthday' : 'Gotcha day', special: true })),
+  ].sort((a, b) => a.date - b.date);
+  $('upcoming').replaceChildren(...(coming.length
+    ? coming.slice(0, 5).map((item) => el('div', `row${item.special ? ' special' : ''}`, el('span', 't wide', monthDay.format(item.date)), el('span', 'what', item.text, el('span', 'detail', item.detail))))
     : [el('p', 'empty', 'No reminders in the next 30 days. ', button('inline', 'Add one', () => go('care')))]));
 }
 
@@ -532,10 +595,10 @@ function completeReminder(item) {
   saveCare(all);
 }
 function renderCare(m) {
-  const catName = (id) => m.byId[id]?.name || 'All cats';
+  const catName = (id) => m.byId[id]?.name || 'Both boys';
   const select = $('careForm').elements.cat;
   if ([...select.options].map((o) => o.value).join() !== ['all', ...m.cats.map((c) => c.id)].join()) {
-    select.replaceChildren(new Option('All cats', 'all'), ...m.cats.map((c) => new Option(c.name, c.id)));
+    select.replaceChildren(new Option('Both boys', 'all'), ...m.cats.map((c) => new Option(c.name, c.id)));
   }
   const today = isoDay(m.now);
   const remove = (item) => () => { if (confirm(`Delete "${item.text}"?`)) saveCare(careItems().filter((x) => x.id !== item.id)); };
