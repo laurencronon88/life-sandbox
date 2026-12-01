@@ -18,6 +18,15 @@ from pathlib import Path
 import petlibro
 from attribution import assign_unknown, build_visits, iso, merge, public_id
 
+def _day(read):
+    """A profile date as YYYY-MM-DD, or None if it is missing or unreadable."""
+    try:
+        value = read()
+        return value.isoformat() if value else None
+    except (TypeError, ValueError):
+        return None
+
+
 WEIGHT_EVENT = re.compile(r"Pet Weight Recorded: ([\d.]+)")
 
 
@@ -56,7 +65,9 @@ async def fetch() -> tuple[list[dict], list[dict], list, dict]:
                 continue
             cat_id = public_id(pet.id)
             cats.append({"id": cat_id, "name": pet.name, "weight": pet.weight,
-                         "gender": str(pet.gender) if pet.gender else None})
+                         "gender": str(pet.gender) if pet.gender else None,
+                         "birthday": _day(lambda: pet.birthday),
+                         "adopted": _day(lambda: pet.adoption_date)})
             history = await pet.fetch_weight_history(limit=200)
             histories[cat_id] = [(m.timestamp, m.weight) for m in history]
         return robots, cats, robot_weights, histories

@@ -1,7 +1,7 @@
 :root {
   /* One dark theme, in the spirit of a fitness tracker. */
   color-scheme: dark;
-  --bg: #0a0b0d; --card: #15171b; --ink: #f3f5f8; --muted: #8d95a3; --line: #262a31; --soft: #1e2126;
+  --bg: #0b0b0c; --card: #161719; --ink: #f6f2ea; --muted: #8d95a3; --line: #262a31; --soft: #1e2126;
   --warn-bg: #2e2408; --warn-ink: #ffd166; --ok-bg: #0f2a18; --ok-ink: #5ef08a; --unknown: #5b616c;
   --c0: #ff7a45; --c1: #36d1c4; --c2: #a98bff; --c3: #ffc64d;
   --water: #4aa8ff; --food: #8ee05b;
@@ -186,3 +186,36 @@ button.row:hover { border-color: var(--muted); }
 .avatar { color: #0a0b0d; }
 @media (max-width: 380px) { .hero { gap: 12px; } }
 .ring svg { overflow: visible; }
+
+/* ---------- warm, personal layer ---------- */
+body { background: radial-gradient(1200px 600px at 85% -10%, rgb(34 224 107 / 9%), transparent 60%), var(--bg); background-attachment: fixed; }
+.brand { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: 0.22em; text-transform: uppercase; }
+.brand span { color: var(--green); letter-spacing: -0.05em; margin-right: 6px; font-style: italic; }
+.top { align-items: center; }
+
+.hero { position: relative; margin: 18px 0 0; border-radius: 26px; overflow: hidden; background: var(--card); min-height: 260px; display: grid; }
+.hero img { grid-area: 1 / 1; width: 100%; height: 100%; max-height: 520px; object-fit: cover; object-position: 50% 35%; display: block; }
+.hero figcaption { grid-area: 1 / 1; align-self: end; padding: 70px 20px 20px; background: linear-gradient(180deg, transparent 0%, rgb(8 8 9 / 55%) 35%, rgb(8 8 9 / 92%) 100%); }
+.hero.nophoto figcaption { background: none; padding-top: 24px; }
+.hero .eyebrow { color: rgb(246 242 234 / 75%); font-size: 13px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; }
+.hero h1 { font-size: 30px; line-height: 1.12; margin-top: 4px; color: #fff; text-wrap: balance; }
+.story { margin-top: 8px; font-size: 15px; color: rgb(246 242 234 / 82%); max-width: 46ch; }
+@media (min-width: 760px) { .hero { min-height: 360px; } .hero h1 { font-size: 40px; } .hero figcaption { padding: 90px 32px 28px; } }
+
+.avatar.photo { background: var(--soft); overflow: hidden; padding: 0; }
+.avatar.photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ring { display: grid; place-items: center; }
+.ring > svg { grid-area: 1 / 1; }
+.ring .avatar.face { grid-area: 1 / 1; border-radius: 50%; }
+.catcard-head { align-items: center; gap: 16px; }
+.who { display: grid; gap: 2px; min-width: 0; }
+.who .catname { font-size: 24px; font-weight: 800; letter-spacing: -0.01em; }
+.score { display: flex; align-items: baseline; gap: 8px; }
+.score b { font-size: 34px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.score span { font-size: 11px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.catcard.green .score b { color: var(--green); } .catcard.yellow .score b { color: var(--yellow); } .catcard.red .score b { color: var(--red); }
+.milestone { font-size: 13px; color: #f3d9b1; }
+.catcard .meters { margin-top: 18px; }
+.catcard { background: linear-gradient(160deg, color-mix(in srgb, var(--cat) 12%, var(--card)) 0%, var(--card) 50%); }
+.row.special .what { color: #f3d9b1; }
+.allclear { font-size: 15px; }

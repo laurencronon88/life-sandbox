@@ -48,9 +48,14 @@ for tag in ('<link rel="manifest" href="manifest.webmanifest">\n', '<link rel="a
     assert tag in html
     html = html.replace(tag, "")
 html = html.replace('href="icon.svg"', f'href="data:image/svg+xml;base64,{icon}"')
+# Photos go in as data URIs so the single file works anywhere.
+script = (here / "app.js").read_text()
+for photo in sorted((here / "assets").glob("*.jpg")):
+    uri = "data:image/jpeg;base64," + base64.b64encode(photo.read_bytes()).decode()
+    script = script.replace(f"'assets/{photo.name}'", f"'{uri}'")
 html = html.replace('<link rel="stylesheet" href="styles.css">', f"<style>\n{(here / 'styles.css').read_text()}</style>")
 html = html.replace('<script src="app.js"></script>',
-                    f"<script>{BOOT}</script>\n<script>\n{(here / 'app.js').read_text()}</script>")
+                    f"<script>{BOOT}</script>\n<script>\n{script}</script>")
 html = html.replace("<title>Cat Check-in</title>", "<title>Cat Check-in preview</title>")
 assert "styles.css" not in html and 'src="app.js"' not in html
 Path(sys.argv[1]).write_text(html)
