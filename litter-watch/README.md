@@ -4,7 +4,9 @@ A phone-first wellness app for the cats, built on their Litter-Robot 4, PETLIBRO
 
 - **Today:** a photo of the boys with a one-line story of their day, then a card per cat with his wellness score ring drawn around his face, any birthday or gotcha day coming up, time since the last litter box visit, visits against the usual, weight trend, household water and food, anything that needs attention, the last 24 hours and upcoming reminders.
 - **Trends:** per-cat weight over two months, litter box visits per day, household water per day, and the full visit log.
-- **Care:** vet visits, vaccines, medications and reminders.
+- **Care:** vet visits, vaccines, medications and reminders, and everything you have logged.
+- **Ask:** a conversation with Claude about the boys (see below).
+- **Log:** the green Log button records play (minutes), brushing, cuddles, treats, a hairball or vomit, not eating, or a note, for one cat or both. Two hairballs in a week, or not eating, show up under Worth a look.
 - **Devices:** the Litter-Robot, feeders and fountain, with supply levels and recent meals.
 
 On a phone, open the page and choose Add to Home Screen (Safari's Share menu, or Chrome's menu) to get an app icon. The app refreshes when it is reopened and every 5 minutes while open; the data itself updates about every 15 minutes.
@@ -20,9 +22,21 @@ Live page: https://laurencronon88.github.io/life-sandbox/litter-watch/
 
 Tapping a visit in the log changes whose it was. Corrections are stored in that browser only.
 
+## Happy Cat
+
+Each day a cat hits three goals: 15 minutes of logged play, some bonding (brushing or cuddles), and a wellness score of 67 or more. Hitting all three makes him a Happy Cat for the day; days in a row build a streak. Badges on Trends: Happy Cat, Playmate (play on 5 of 7 days), Well groomed (brushed 3 times in a week), Steady (weight steady over a month) and On a roll (7-day streak). Treats are logged but never a goal; more than 5 in a day gets a gentle note.
+
+## Claude
+
+- **Daily note.** With the `ANTHROPIC_API_KEY` repository secret set, the collector asks Claude (`claude-opus-5-5`) once a day after 7am for a short check-in on the boys, shown at the top of Today. It sees the litter box, weight, water, meal and device data, not your log. See `collector/ai_note.py`.
+- **Ask.** The Ask tab is a conversation with Claude that sees all of the app's data, including your log and reminders. Tell it what happened ("Walter played 15 minutes") and it logs it; ask for a reminder and it sets one. It runs in the browser with your own Anthropic API key, which you paste once per device; the key stays in that browser and is sent only to Anthropic. The Claude JavaScript library is bundled in `vendor/` (Apache-2.0).
+- Both are told they are not vets, and to send you to one for emergencies, including urinary blockage in male cats.
+
+Logs, reminders and the API key live in each browser's storage, so they don't sync between devices. Use Export and Import on the Care tab to move them.
+
 ## Photos
 
-`assets/walter-and-wylie.jpg` is the photo at the top of Today, and `assets/walter.jpg` and `assets/wylie.jpg` are the faces inside the rings. `PHOTOS` at the top of `app.js` matches photos to cats by first name. Birthdays and gotcha days come from the Whisker pet profiles when they are filled in.
+The app icon (`icon-512.png`, `icon-180.png`) is made from both faces. `assets/walter-and-wylie.jpg` is the photo at the top of Today, and `assets/walter.jpg` and `assets/wylie.jpg` are the faces inside the rings. `PHOTOS` at the top of `app.js` matches photos to cats by first name. Birthdays and gotcha days come from the Whisker pet profiles when they are filled in.
 
 ## Wellness score
 
@@ -53,8 +67,9 @@ The page has a section for vet visits, vaccines, medications, notes and reminder
 
 1. In the repository's Settings → Secrets and variables → Actions, add the secrets `WHISKER_EMAIL` and `WHISKER_PASSWORD`.
 2. For the feeders and fountain, add `PETLIBRO_EMAIL` and `PETLIBRO_PASSWORD`. **Use a second PETLIBRO account**, not the one on your phone: PETLIBRO allows one sign-in per account, so the collector would log your phone out every 15 minutes. Create a second account with another email address, then share each device with it from the PETLIBRO app.
-3. On the Variables tab of the same page, add `TIMEZONE` (for example `America/Chicago`) so daily totals roll over at your midnight. Without it, US Eastern time is used.
-4. In the Actions tab, run "Litter Watch collector" once by hand and read its log. It prints one line per service, e.g. `Whisker: 1 robot(s), 2 cat(s), ...` and `PETLIBRO: 3 device(s), ...`.
+3. Optional: add `ANTHROPIC_API_KEY` for Claude's daily note.
+4. On the Variables tab of the same page, add `TIMEZONE` (for example `America/Chicago`) so daily totals roll over at your midnight. Without it, US Eastern time is used.
+5. In the Actions tab, run "Litter Watch collector" once by hand and read its log. It prints one line per service, e.g. `Whisker: 1 robot(s), 2 cat(s), ...` and `PETLIBRO: 3 device(s), ...`.
 
 Until the Whisker secrets are added, the scheduled job finishes straight away with a notice instead of failing, and the page shows sample data. Without the PETLIBRO secrets the page still works and simply leaves out the food and water section.
 
@@ -70,4 +85,4 @@ Until the Whisker secrets are added, the scheduled job finishes straight away wi
 
     cd litter-watch/collector && python3 -m unittest
 
-`python3 make_sample.py` in the same folder regenerates the sample data.
+The tests include Claude's daily note against a local fake of the API, so they need no key. `python3 make_sample.py` in the same folder regenerates the sample data.

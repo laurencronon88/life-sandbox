@@ -11,7 +11,7 @@
 <meta name="apple-mobile-web-app-title" content="Cat Check-in">
 <title>Cat Check-in</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="icon-180.png" type="image/png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="stylesheet" href="styles.css">
 </head>
@@ -40,6 +40,10 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/></svg>
       <span>Care</span>
     </button>
+    <button type="button" data-tab="ask">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>
+      <span>Ask</span>
+    </button>
     <button type="button" data-tab="devices">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="3" width="16" height="18" rx="3"/><circle cx="12" cy="14" r="4"/><path d="M9 6.5h6"/></svg>
       <span>Devices</span>
@@ -58,6 +62,11 @@
           <p id="story" class="story"></p>
         </figcaption>
       </figure>
+      <article id="aiNote" class="ainote" hidden>
+        <p class="ainote-k"><span aria-hidden="true">✦</span> Claude's note · <span id="aiDate"></span></p>
+        <p id="aiText"></p>
+        <button type="button" class="link" id="aiFollow">Ask a follow-up →</button>
+      </article>
       <div id="catCards" class="catcards"></div>
       <div id="homeTiles" class="tiles"></div>
       <h2>Worth a look</h2>
@@ -76,6 +85,11 @@
         <p id="scoreSummary" class="summary"></p>
         <div id="scoreChart" class="bars compact"></div>
         <p class="muted tiny">The score combines litter routine (40%), weight steadiness (40%) and household water (20%). It is a summary of these signals, not a medical score.</p>
+      </article>
+      <article class="panel">
+        <h3 id="badgeTitle">Badges</h3>
+        <p id="badgeSummary" class="summary"></p>
+        <div id="badges" class="badges"></div>
       </article>
       <article class="panel">
         <h3 id="weightTitle">Weight</h3>
@@ -104,7 +118,9 @@
       <div id="reminders" class="list"></div>
       <h2>Records</h2>
       <div id="records" class="list"></div>
-      <h2>Add</h2>
+      <h2>Your log</h2>
+      <div id="myLog" class="list"></div>
+      <h2>Add a record or reminder</h2>
       <form id="careForm" class="care">
         <label>Type
           <select name="type">
@@ -137,7 +153,44 @@
       </p>
     </section>
 
+    <section id="tab-ask" hidden>
+      <div id="askSetup" class="panel">
+        <h3>Talk to Claude about the boys</h3>
+        <p class="summary">Claude reads their litter box, weight, food and water data and your log. Ask what's going on, get ideas for play and care, or just tell it what happened ("Walter played 15 minutes") and it logs it for you. It is not a vet, and will tell you when to call one.</p>
+        <p class="muted small">This uses your own Anthropic API key, billed to your Anthropic account (get one at console.anthropic.com). The key is kept on this device only and sent only to Anthropic.</p>
+        <form id="keyForm" class="care">
+          <label class="grow">Anthropic API key <input name="key" type="password" autocomplete="off" required placeholder="sk-ant-…"></label>
+          <button class="primary">Save key</button>
+        </form>
+        <p id="askMsg" class="muted small" role="status"></p>
+      </div>
+      <div id="chat" hidden>
+        <div id="chatLog" class="chatlog" aria-live="polite"></div>
+        <div id="suggestions" class="chips"></div>
+        <form id="chatForm" class="chatform">
+          <input name="q" autocomplete="off" required placeholder="Ask about the boys, or tell Claude what happened…">
+          <button class="primary">Send</button>
+        </form>
+        <p class="careTools">
+          <button type="button" id="newChat" class="secondary">New conversation</button>
+          <button type="button" id="forgetKey" class="secondary">Forget key</button>
+        </p>
+      </div>
+    </section>
+
     <section id="tab-devices" hidden>
+      <article id="connect" class="panel" hidden>
+        <h3>Connect the boys' devices</h3>
+        <p class="summary">Until this is done the app shows sample numbers. It takes about five minutes, once, from a computer.</p>
+        <ol class="steps">
+          <li>Open the repository's <a href="https://github.com/laurencronon88/life-sandbox/settings/secrets/actions" target="_blank" rel="noopener">Actions secrets page</a> and choose <b>New repository secret</b>.</li>
+          <li>Add <code>WHISKER_EMAIL</code> and <code>WHISKER_PASSWORD</code>: the login for the Whisker app (Litter-Robot).</li>
+          <li>Optional: add <code>PETLIBRO_EMAIL</code> and <code>PETLIBRO_PASSWORD</code> for the feeders and fountain. Use a second PETLIBRO account with the devices shared to it, or your phone gets logged out.</li>
+          <li>Optional: add <code>ANTHROPIC_API_KEY</code> for Claude's daily note.</li>
+          <li>On the <b>Variables</b> tab, add <code>TIMEZONE</code>, for example <code>America/Chicago</code>.</li>
+          <li>Open <a href="https://github.com/laurencronon88/life-sandbox/actions/workflows/litter-watch-collect.yml" target="_blank" rel="noopener">the collector</a>, choose <b>Run workflow</b>, and wait a minute.</li>
+        </ol>
+      </article>
       <div id="devices" class="devices"></div>
       <div id="mealsBlock">
         <h2>Recent meals</h2>
@@ -146,6 +199,26 @@
       <p class="muted small fine">The health notes in this app point out patterns worth a closer look; they are not a diagnosis. Call your vet about anything that worries you, and straight away if a cat strains in the litter box or stops eating.</p>
     </section>
   </main>
+
+  <button type="button" id="fab" class="fab" aria-label="Log an activity or a treat">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>Log</span>
+  </button>
+  <dialog id="logSheet" class="sheet" aria-labelledby="logTitle">
+    <form id="logForm" method="dialog">
+      <h3 id="logTitle">Log for</h3>
+      <div id="logCats" class="chips"></div>
+      <h3>What happened?</h3>
+      <div id="logKinds" class="chips"></div>
+      <div id="logAmount" class="chips"></div>
+      <label class="field">Note <input name="note" maxlength="200" placeholder="Optional, e.g. the feather wand"></label>
+      <label class="field">When <input name="when" type="datetime-local" required></label>
+      <div class="sheet-actions">
+        <button type="button" id="logCancel" class="secondary">Cancel</button>
+        <button id="logSave" class="primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+  <p id="toast" class="toast" role="status" hidden></p>
 </div>
 <script src="app.js"></script>
 </body>
