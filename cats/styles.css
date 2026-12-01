@@ -394,3 +394,46 @@ body { background: radial-gradient(1200px 600px at 85% -10%, rgb(34 224 107 / 9%
 .chip.radio:has(input:checked) { border-color: var(--green); background: rgb(34 224 107 / 14%); box-shadow: inset 0 0 0 1px var(--green); }
 .chip.radio:has(input:focus-visible) { outline: 2px solid var(--green); outline-offset: 2px; }
 .sheet { max-height: 92vh; overflow-y: auto; }
+
+/* ---------- boop ---------- */
+.ring .avatar.face { cursor: pointer; transition: transform 0.15s ease; -webkit-tap-highlight-color: transparent; }
+.ring .avatar.face:active { transform: scale(0.94); }
+.ring .avatar.face:focus-visible { outline: 3px solid var(--green); outline-offset: 3px; }
+.ring { position: relative; }
+.ring.booped .avatar.face { animation: boop 0.5s cubic-bezier(0.34, 1.6, 0.6, 1); }
+@keyframes boop { 0% { transform: scale(1); } 30% { transform: scale(0.88) rotate(-6deg); } 65% { transform: scale(1.06) rotate(4deg); } 100% { transform: scale(1); } }
+.heart { position: absolute; bottom: 30%; font-style: normal; font-size: 20px; pointer-events: none; opacity: 0; animation: floatup 1.3s ease-out forwards; }
+@keyframes floatup { 0% { opacity: 0; transform: translate(0, 0) scale(0.6); } 15% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--drift), -110px) scale(1.15); } }
+.boops { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.ring .fill { transition: stroke-dasharray 1.1s cubic-bezier(0.65, 0, 0.25, 1); }
+
+/* ---------- touchable charts ---------- */
+.scrub-line { stroke: var(--muted); stroke-dasharray: 3 3; }
+.scrub-dot { stroke: var(--bg); stroke-width: 2; }
+.chart .scrub-text { fill: var(--ink); font-size: 12px; font-weight: 700; }
+.chart svg { cursor: crosshair; }
+.bars .day { position: relative; cursor: pointer; border-radius: 6px; }
+.bars .day:focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+.bars .day.active::after { content: attr(data-tip); position: absolute; bottom: calc(100% + 4px); left: 50%; transform: translateX(-50%); z-index: 3;
+  white-space: nowrap; padding: 5px 9px; border-radius: 8px; background: var(--ink); color: var(--bg); font-size: 12px; font-weight: 700; }
+.bars .day:first-child.active::after, .bars .day:nth-child(2).active::after { left: 0; transform: none; }
+.bars .day:last-child.active::after, .bars .day:nth-last-child(2).active::after { left: auto; right: 0; transform: none; }
+.bars .day.active .stack { filter: brightness(1.25); }
+.panel { overflow: visible; }
+
+/* ---------- play mode ---------- */
+.play { position: fixed; inset: 0; z-index: 70; background: radial-gradient(circle at 50% 50%, #1b2a20, #0b0b0c 75%); touch-action: none; user-select: none; -webkit-user-select: none; }
+.play canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.play-top, .play-bottom { position: absolute; left: 0; right: 0; padding: 14px 16px; display: flex; justify-content: space-between; align-items: center; gap: 12px; pointer-events: none; }
+.play-top { top: env(safe-area-inset-top); }
+.play-bottom { bottom: env(safe-area-inset-bottom); flex-wrap: wrap; }
+.play-top > *, .play-bottom > * { pointer-events: auto; }
+.play-for { margin: 0; font-size: 12px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
+.play-stats { margin: 2px 0 0; font-size: 18px; } .play-stats b { font-variant-numeric: tabular-nums; color: var(--green); }
+.play-toys { display: flex; gap: 6px; }
+.toy { width: 42px; height: 42px; border-radius: 50%; border: 1px solid var(--line); background: var(--card); font-size: 20px; cursor: pointer; }
+.toy.on { border-color: var(--green); box-shadow: inset 0 0 0 1px var(--green); }
+.play-hint { margin: 0; font-size: 13px; color: var(--muted); }
+.play-actions { display: flex; gap: 8px; margin-left: auto; }
+.mini.play-btn { border-color: rgb(34 224 107 / 50%); color: var(--green); font-weight: 700; }
+@media (prefers-reduced-motion: reduce) { .ring.booped .avatar.face, .heart { animation: none; } .heart { display: none; } .ring .fill { transition: none; } }

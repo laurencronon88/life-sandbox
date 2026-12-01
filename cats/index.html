@@ -255,6 +255,20 @@
       </div>
     </form>
   </dialog>
+  <div id="play" class="play" hidden>
+    <canvas id="playCanvas" aria-label="A toy runs around the screen for the cats to chase"></canvas>
+    <div class="play-top">
+      <div><p id="playFor" class="play-for"></p><p class="play-stats"><b id="playTime">0:00</b> · <span id="playCatches">0 catches</span></p></div>
+      <div id="playToys" class="play-toys" role="group" aria-label="Toy"></div>
+    </div>
+    <div class="play-bottom">
+      <p class="play-hint">Lay the phone flat on the floor and let the boys pounce.</p>
+      <div class="play-actions">
+        <button type="button" id="playQuit" class="secondary">Cancel</button>
+        <button type="button" id="playDone" class="primary">Done, log it</button>
+      </div>
+    </div>
+  </div>
   <p id="toast" class="toast" role="status" hidden></p>
 </div>
 <script src="app.js"></script>
