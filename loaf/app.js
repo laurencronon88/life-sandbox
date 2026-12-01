@@ -846,6 +846,21 @@ function catCard(cat, m) {
       button('mini', '+ Treat', () => openLog(cat.id, 'treat')),
       button('mini', '+ More', () => openLog(cat.id)))));
   card.querySelector('.who').append(el('span', 'boops', boopText(boopsToday(cat), cat)));
+  {
+    // Health at a glance, from the records on this device.
+    const { latest, exact } = lastVisits(cat);
+    const due = clinicDue(cat);
+    const today = isoDay(m.now);
+    const pastDue = due && due.open ? due.items.filter((d) => d.date < today) : [];
+    if (latest || pastDue.length) {
+      const visit = latest ? (latest.date ? fmtDay(latest.date) : (latest.knownBy ? `by ${fmtDay(latest.knownBy)}, exact date unknown` : 'date unknown')) : null;
+      const line = button('healthline', '', () => { view.cat = cat.id; go('care'); });
+      line.append(el('span', 'hl-k', 'Last vet visit'), el('span', 'hl-v', visit || 'none on record'));
+      if (pastDue.length) line.append(el('span', 'tag', 'Checkup past due'));
+      line.title = exact && latest && !latest.date ? `Latest exactly dated visit: ${fmtDay(exact.date)}` : 'Open his health record';
+      card.append(line);
+    }
+  }
   if (cat.flags.length) card.append(el('ul', 'catflags', ...cat.flags.map((f) => el('li', '', f.text))));
   card.append(button('link', `${cat.name}'s trends →`, () => { view.cat = cat.id; go('trends'); }));
   introduced.add(cat.id);
