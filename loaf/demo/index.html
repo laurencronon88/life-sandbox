@@ -492,6 +492,45 @@ body { background: radial-gradient(1200px 600px at 85% -10%, rgb(34 224 107 / 9%
 .play-top { flex-wrap: wrap; align-items: flex-start; }
 .play-toys { flex-wrap: wrap; }
 @media (max-width: 420px) { .play-top { flex-direction: column; } .toy { height: 34px; padding: 0 10px; } }
+
+/* ---------- health records ---------- */
+.profile-head { display: flex; align-items: center; gap: 12px; }
+.profile-head > div { flex: 1; }
+.profile-head h3 { font-size: 20px; }
+.profile-facts { display: grid; grid-template-columns: 120px 1fr; gap: 10px 12px; margin: 16px 0 0; }
+.profile-facts dt { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); padding-top: 3px; }
+.profile-facts dd { margin: 0; display: grid; gap: 2px; }
+.profile-facts dd small { color: var(--muted); font-size: 13px; }
+@media (max-width: 520px) { .profile-facts { grid-template-columns: 1fr; gap: 2px; } .profile-facts dd { margin-bottom: 10px; } }
+.sources { font-size: 12.5px; color: var(--muted); }
+.sources summary { cursor: pointer; width: fit-content; }
+.sources ul { margin: 4px 0 0; padding-left: 16px; }
+.sources a { color: var(--green); }
+.h2-row { display: flex; justify-content: space-between; align-items: center; }
+.h2-row .mini { text-transform: none; letter-spacing: 0; font-weight: 600; }
+.history { list-style: none; margin: 0; padding: 0 0 0 14px; border-left: 2px solid var(--line); display: grid; gap: 12px; }
+.rec { position: relative; display: grid; grid-template-columns: 112px 1fr; gap: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; }
+.rec::before { content: ''; position: absolute; left: -22px; top: 18px; width: 12px; height: 12px; border-radius: 50%; background: var(--kind); box-shadow: 0 0 0 3px var(--bg); }
+.rec-date { display: grid; align-content: start; gap: 2px; }
+.rec-date b { font-size: 14px; }
+.rec-date small { font-size: 12px; color: var(--muted); }
+.rec-body { display: grid; gap: 4px; min-width: 0; }
+.rec-tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.kind-chip { font-size: 11px; font-weight: 800; letter-spacing: 0.04em; border-radius: 999px; padding: 2px 8px; color: var(--kind); background: color-mix(in srgb, var(--kind) 16%, transparent); }
+.cert { font-size: 11px; border-radius: 999px; padding: 2px 8px; color: var(--muted); border: 1px solid var(--line); }
+.rec-title { font-size: 15px; }
+.rec-clinic { font-size: 13px; color: var(--muted); }
+.rec-details { margin: 2px 0 0; font-size: 14px; line-height: 1.45; }
+.rec-facts { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; margin: 4px 0 0; font-size: 13px; }
+.rec-facts dt { color: var(--muted); }
+.rec-facts dd { margin: 0; }
+.rec-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 4px; }
+@media (max-width: 520px) { .rec { grid-template-columns: 1fr; gap: 6px; } }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 12px; }
+.form-grid .wide { grid-column: 1 / -1; }
+.form-grid select, .form-grid textarea { font: inherit; font-size: 16px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; color-scheme: dark; }
+.check { display: flex; gap: 8px; align-items: center; font-size: 14px; margin-top: 18px; }
+@media (max-width: 520px) { .form-grid { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -615,26 +654,26 @@ body { background: radial-gradient(1200px 600px at 85% -10%, rgb(34 224 107 / 9%
     </section>
 
     <section id="tab-care" hidden>
-      <p class="muted small intro">Vet visits, vaccines, medications and reminders. Kept on this device only, never uploaded. Use Export to back up or move them to another device.</p>
-      <h2>Reminders</h2>
+      <div id="careCats" class="seg" role="group" aria-label="Choose a cat"></div>
+      <article id="profileCard" class="panel profile"></article>
+      <article id="healthEmpty" class="panel" hidden>
+        <h3>Bring in his paperwork</h3>
+        <p class="summary">Import a health records file, or add records one at a time. Records stay on this device and are never published.</p>
+        <button type="button" id="healthImport" class="primary">Import records file</button>
+      </article>
+      <h2>Due</h2>
+      <div id="dueList" class="list"></div>
+      <h2>Vaccines</h2>
+      <div id="vaccines" class="list"></div>
+      <h2 class="h2-row">History <button type="button" id="histOrder" class="mini">Newest first</button></h2>
+      <ol id="history" class="history"></ol>
+      <button type="button" id="addRecord" class="primary spaced">Add a record</button>
+      <h2>Your reminders</h2>
       <div id="reminders" class="list"></div>
-      <h2>Records</h2>
-      <div id="records" class="list"></div>
-      <h2>Your log</h2>
-      <div id="myLog" class="list"></div>
-      <h2>Add a record or reminder</h2>
-      <form id="careForm" class="care">
-        <label>Type
-          <select name="type">
-            <option value="reminder">Reminder</option>
-            <option>Vet visit</option>
-            <option>Vaccine</option>
-            <option>Medication</option>
-            <option>Note</option>
-          </select>
-        </label>
+      <form id="careForm" class="care spaced">
+        <input type="hidden" name="type" value="reminder">
         <label>Cat <select name="cat"></select></label>
-        <label class="grow">Details <input name="text" required maxlength="200" placeholder="e.g. Rabies booster"></label>
+        <label class="grow">Reminder <input name="text" required maxlength="200" placeholder="e.g. Book annual exams"></label>
         <label><span id="dateLabel">Due</span> <input name="date" type="date" required></label>
         <label id="repeatField">Repeats
           <select name="repeat">
@@ -647,6 +686,9 @@ body { background: radial-gradient(1200px 600px at 85% -10%, rgb(34 224 107 / 9%
         </label>
         <button class="primary">Add</button>
       </form>
+      <h2>Your log</h2>
+      <div id="myLog" class="list"></div>
+      <p class="muted small intro">Health records, reminders and your log are kept on this device only, never uploaded. Export makes a backup file; Import brings in a backup or a records file.</p>
       <p class="careTools">
         <button type="button" id="export" class="secondary">Export</button>
         <button type="button" id="import" class="secondary">Import</button>
@@ -749,6 +791,59 @@ body { background: radial-gradient(1200px 600px at 85% -10%, rgb(34 224 107 / 9%
       </div>
     </div>
   </div>
+  <dialog id="recordSheet" class="sheet" aria-labelledby="recordTitle">
+    <form id="recordForm" novalidate>
+      <h3 id="recordTitle">Add a record</h3>
+      <div class="form-grid">
+        <label class="field">Cat <select name="cats"></select></label>
+        <label class="field">Type <select name="kind"></select></label>
+        <label class="field">Date <input name="date" type="date"></label>
+        <label class="field">Certainty <select name="certainty"></select></label>
+        <label class="field">Known by (if exact date unknown) <input name="knownBy" type="date"></label>
+        <label class="field">Date note <input name="dateNote" maxlength="160" placeholder="e.g. Confirmed by a clinic follow-up · exact date unknown"></label>
+        <label class="field wide">Title <input name="title" maxlength="160" placeholder="e.g. Annual exam"></label>
+        <label class="field">Clinic or organisation <input name="clinic" maxlength="120"></label>
+        <label class="field">Weight (lb) <input name="weightLb" type="number" step="0.1" min="0" max="40" inputmode="decimal"></label>
+        <label class="field wide">Vaccines, comma separated <input name="vaccines" maxlength="300" placeholder="e.g. FVRCP, Rabies"></label>
+        <label class="field wide">Tests, comma separated <input name="tests" maxlength="300"></label>
+        <label class="field wide">Results <input name="results" maxlength="400" placeholder="Leave blank if not on the paperwork"></label>
+        <label class="field wide">Details <textarea name="details" rows="3" maxlength="2000"></textarea></label>
+        <label class="field wide">Listed as due, one per line: YYYY-MM-DD then the item <textarea name="due" rows="2" placeholder="2027-01-15 Annual exam"></textarea></label>
+        <label class="check wide"><input name="historical" type="checkbox"> Historical (kept for the record)</label>
+        <label class="field">Source <input name="srcLabel" maxlength="160" placeholder="e.g. Clinic invoice"></label>
+        <label class="field">Source date <input name="srcDate" type="date"></label>
+        <label class="field wide">Source link (private) <input name="srcUrl" type="url" maxlength="600"></label>
+      </div>
+      <p id="recordMsg" class="sheet-msg" role="alert"></p>
+      <div class="sheet-actions">
+        <button type="button" id="recordDelete" class="secondary" hidden>Delete</button>
+        <button type="button" class="secondary" onclick="this.closest('dialog').close()">Cancel</button>
+        <button class="primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="profileSheet" class="sheet" aria-labelledby="profileTitle">
+    <form id="profileForm">
+      <h3 id="profileTitle">Profile</h3>
+      <div class="form-grid">
+        <label class="field wide">Shelter and other names, comma separated <input name="aliases" maxlength="200"></label>
+        <label class="field">Sex <input name="sex" maxlength="40" placeholder="e.g. Male"></label>
+        <label class="check"><input name="neutered" type="checkbox"> Neutered</label>
+        <label class="field wide">Description <input name="description" maxlength="200" placeholder="e.g. Tabby mix"></label>
+        <label class="field">Birthday shown <input name="birthday" type="date"></label>
+        <label class="field">Birthday note <input name="birthdayNote" maxlength="160"></label>
+        <label class="field">Other birthday given <input name="altBirthday" type="date"></label>
+        <label class="field">Where it comes from <input name="altNote" maxlength="160"></label>
+        <label class="field">Adopted <input name="adopted" type="date"></label>
+        <label class="field">Adopted from <input name="adoptedFrom" maxlength="120"></label>
+        <label class="field wide">Notes <textarea name="notes" rows="2" maxlength="1000"></textarea></label>
+      </div>
+      <div class="sheet-actions">
+        <button type="button" class="secondary" onclick="this.closest('dialog').close()">Cancel</button>
+        <button class="primary">Save</button>
+      </div>
+    </form>
+  </dialog>
   <p id="toast" class="toast" role="status" hidden></p>
 </div>
 <script>
@@ -1352,7 +1447,11 @@ function model() {
   const now = new Date();
   const today = isoDay(now);
   const fixes = load(FIX_KEY, {});
-  const cats = data.cats.map((c, i) => ({ ...c, color: `var(--c${i % 4})`, flags: [] }));
+  const healthProfiles = profiles();
+  const cats = data.cats.map((c, i) => {
+    const p = healthProfiles[c.name] || {};
+    return { ...c, birthday: p.birthday || c.birthday, adopted: p.adopted || c.adopted, color: `var(--c${i % 4})`, flags: [] };
+  });
   const byId = Object.fromEntries(cats.map((c) => [c.id, c]));
   const visits = data.visits.map((v) => {
     const fixed = v.t in fixes;
@@ -1446,6 +1545,16 @@ function model() {
   const soon = isoDay(new Date(now.getTime() + 30 * DAY));
   const reminders = careItems().filter((x) => x.type === 'reminder').sort((a, b) => a.date.localeCompare(b.date));
   const care = { reminders, upcoming: reminders.filter((x) => x.date > today && x.date <= soon) };
+  for (const cat of cats) {
+    const due = clinicDue(cat);
+    const pastDue = due && due.open ? due.items.filter((d) => d.date < today) : [];
+    if (pastDue.length) {
+      const first = pastDue.reduce((a, b) => (a.date < b.date ? a : b));
+      const items = pastDue.map((d) => d.item);
+      const what = items.length > 2 ? `${items.slice(0, 2).join(', ')} and ${plural(items.length - 2, 'more item')}` : items.join(' and ');
+      add(cat, `${(due.reminder.clinic || 'The clinic').replace(/ Animal Hospital$/, '')} listed ${what} as due from ${fmtDay(first.date)} (${fmtDay(due.reminder.date)} reminder). No visit since is on record`);
+    }
+  }
   for (const item of reminders.filter((x) => x.date <= today)) {
     add(byId[item.cat] || null, item.date === today ? `${item.text} is due today` : `${item.text} was due ${dateFmt.format(fromDay(item.date))}`);
   }
@@ -1958,10 +2067,7 @@ function renderCare(m) {
       el('span', 'what', el('b', '', logText(e, who ? who.name : 'Both boys')), e.note ? el('span', 'detail', e.note) : null),
       el('span', 'actions', button('mini', 'Delete', () => { if (confirm('Delete this log entry?')) saveLog(logItems().filter((x) => x.id !== e.id)); })));
   }) : [el('p', 'empty', 'Nothing logged yet. Tap Log to add play, treats, brushing and more.')]));
-  const records = careItems().filter((x) => x.type !== 'reminder').sort((a, b) => b.date.localeCompare(a.date));
-  $('records').replaceChildren(...(records.length
-    ? records.map((item) => row(item, [item.type, 'tag set'], [button('mini', 'Delete', remove(item))]))
-    : [el('p', 'empty', 'No records yet.')]));
+  renderHealth(m);
 }
 
 function deviceCard(kind, name, big, sub, rows, accent) {
@@ -2168,6 +2274,342 @@ function closePlay(logIt) {
   toast(`Logged: ${logText(entry, who ? who.name : 'both boys')}`);
 }
 
+// ---------- health records: profiles and a sourced history ----------
+// Kept on this device only (never published). A profile per cat, keyed by name:
+//   { aliases, description, sex, neutered, neuterDate, birthday, birthdayNote, birthdaySources,
+//     birthdayAlternates: [{ date, note, sources }], adopted, adoptedFrom, adoptionSources, profileSources, notes }
+// A record per event:
+//   { id, cats: [names], kind, date (YYYY-MM-DD or null), dateNote, knownBy (YYYY-MM-DD, sorting and
+//     "confirmed by"), certainty, title, clinic, weightLb, vaccines: [], tests: [], results, details,
+//     due: [{ item, date }], historical, sources: [{ label, date, url }] }
+const PROFILE_KEY = 'litter-watch-profiles';
+const RECORD_KEY = 'litter-watch-records';
+const RECORD_KINDS = {
+  visit: { label: 'Vet visit', color: '#22e06b', care: true },
+  procedure: { label: 'Procedure', color: '#36d1c4', care: true },
+  vaccine: { label: 'Vaccine', color: '#4aa8ff', care: true },
+  test: { label: 'Test', color: '#a98bff', care: true },
+  result: { label: 'Test result', color: '#c8b6ff' },
+  symptom: { label: 'Symptom', color: '#ffd23f' },
+  scheduled: { label: 'Appointment', color: '#f3d9b1' },
+  reminder: { label: 'Clinic reminder', color: '#ff9b3f' },
+  adoption: { label: 'Adoption', color: '#ff8fb1' },
+  note: { label: 'Note', color: '#a69f90' },
+};
+const CERTAINTY = {
+  documented: 'Documented',
+  'date-unknown': 'Exact date unknown',
+  unverified: 'Attendance unverified',
+  'owner-report': 'Owner report',
+  reported: 'Reported by others',
+  estimate: 'Estimate',
+};
+const profiles = () => load(PROFILE_KEY, {});
+const records = () => load(RECORD_KEY, []);
+const recordSort = (r) => r.date || r.knownBy || '';
+const fmtDay = (d) => (d ? dateFmt.format(fromDay(d)) : '');
+
+// Paperwork may use a shelter name: map names and aliases to the cat's profile name.
+function catFor(name, m) {
+  const want = String(name || '').trim().toLowerCase();
+  if (!want) return null;
+  for (const c of m.cats) {
+    const aliases = (profiles()[c.name]?.aliases || []).map((a) => a.toLowerCase());
+    if (c.name.toLowerCase() === want || aliases.some((a) => a === want || a.startsWith(`${want} `) || a.split(/[\s()]+/).includes(want))) return c;
+  }
+  return null;
+}
+const recordsFor = (cat) => records().filter((r) => (r.cats || []).includes(cat.name)).sort((a, b) => recordSort(a).localeCompare(recordSort(b)));
+
+// The latest vet visit on record, and the latest one with an exact date.
+function lastVisits(cat) {
+  const visits = recordsFor(cat).filter((r) => (r.kind === 'visit' || r.kind === 'procedure') && r.certainty !== 'unverified');
+  const latest = visits[visits.length - 1] || null;
+  const exact = [...visits].reverse().find((r) => r.date) || null;
+  return { latest, exact };
+}
+
+// What the clinic last said is due, from the newest clinic reminder that lists due dates.
+// An item stays open until a completed visit is recorded after that reminder.
+function clinicDue(cat) {
+  const mine = recordsFor(cat);
+  const reminder = [...mine].reverse().find((r) => r.kind === 'reminder' && (r.due || []).length);
+  if (!reminder) return null;
+  const since = recordSort(reminder);
+  const visitedSince = mine.some((r) => RECORD_KINDS[r.kind]?.care && r.date && r.date >= since && r.certainty !== 'unverified');
+  return { reminder, items: reminder.due, open: !visitedSince };
+}
+
+function vaccineSummary(cat) {
+  const latest = {};
+  for (const r of recordsFor(cat)) {
+    if (!r.date || !RECORD_KINDS[r.kind]?.care) continue;
+    for (const v of r.vaccines || []) {
+      const key = v.replace(/\s*\(.*\)/, '').trim().toLowerCase();
+      latest[key] = { name: v, date: r.date, record: r };
+    }
+  }
+  const due = clinicDue(cat);
+  return Object.values(latest).map((v) => {
+    const match = due?.items.find((d) => d.item.toLowerCase().includes(v.name.replace(/\s*\(.*\)/, '').toLowerCase()));
+    return { ...v, due: match ? { date: match.date, source: due.reminder } : null };
+  }).sort((a, b) => a.name.localeCompare(b.name));
+}
+
+function ageText(birthday, now = new Date()) {
+  if (!birthday) return '';
+  const b = fromDay(birthday);
+  let months = (now.getFullYear() - b.getFullYear()) * 12 + now.getMonth() - b.getMonth() - (now.getDate() < b.getDate() ? 1 : 0);
+  if (months < 0) return '';
+  const years = Math.floor(months / 12);
+  months %= 12;
+  return years ? `${plural(years, 'year')}${months ? `, ${plural(months, 'month')}` : ''} old` : `${plural(months, 'month')} old`;
+}
+
+function sourceList(sources) {
+  if (!sources?.length) return null;
+  return el('details', 'sources', el('summary', '', `Source${sources.length > 1 ? 's' : ''} (${sources.length})`),
+    el('ul', '', ...sources.map((src) => {
+      const li = el('li', '', src.label || 'Source', src.date ? ` · ${fmtDay(src.date)}` : '');
+      if (src.url) {
+        const a = el('a', '', 'Open');
+        a.href = src.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+        li.append(' · ', a);
+      }
+      return li;
+    })));
+}
+
+function recordItem(r, m) {
+  const kind = RECORD_KINDS[r.kind] || RECORD_KINDS.note;
+  const when = r.date
+    ? el('span', 'rec-date', el('b', '', fmtDay(r.date)), r.dateNote ? el('small', '', r.dateNote) : null)
+    : el('span', 'rec-date', el('b', '', r.dateNote || 'Exact date unknown'), !r.dateNote && r.knownBy ? el('small', '', `By ${fmtDay(r.knownBy)}`) : null);
+  const facts = [];
+  if (r.vaccines?.length) facts.push(['Vaccines', r.vaccines.join(', ')]);
+  if (r.tests?.length) facts.push(['Tests', r.tests.join(', ')]);
+  if (r.results) facts.push(['Results', r.results]);
+  if (r.weightLb != null && r.weightLb !== '') facts.push(['Weight', `${r.weightLb} lb`]);
+  if (r.due?.length) facts.push(['Listed as due', r.due.map((d) => `${d.item}: ${fmtDay(d.date)}`).join('; ')]);
+  const chip = el('span', 'kind-chip', kind.label);
+  chip.style.setProperty('--kind', kind.color);
+  const cert = r.certainty && r.certainty !== 'documented' && !(r.certainty === 'date-unknown' && !r.date) ? el('span', 'cert', CERTAINTY[r.certainty] || r.certainty) : null;
+  const hist = r.historical ? el('span', 'cert', 'Historical') : null;
+  const others = (r.cats || []).length > 1 ? el('span', 'cert', `Both: ${r.cats.join(' & ')}`) : null;
+  const li = el('li', `rec kind-${r.kind}`, when,
+    el('div', 'rec-body',
+      el('div', 'rec-tags', chip, cert, hist, others),
+      el('b', 'rec-title', r.title || kind.label),
+      r.clinic ? el('span', 'rec-clinic', r.clinic) : null,
+      r.details ? el('p', 'rec-details', r.details) : null,
+      facts.length ? el('dl', 'rec-facts', ...facts.flatMap(([k, v]) => [el('dt', '', k), el('dd', '', v)])) : null,
+      el('div', 'rec-foot', sourceList(r.sources), button('mini', 'Edit', () => openRecord(r)))));
+  li.style.setProperty('--kind', kind.color);
+  return li;
+}
+
+function renderHealth(m) {
+  const cat = m.byId[view.cat] || m.cats[0];
+  $('careCats').replaceChildren(...m.cats.map((c) => {
+    const b = button('', '', () => { view.cat = c.id; render(); });
+    b.append(avatar(c, 'sm'), c.name);
+    b.setAttribute('aria-pressed', String(c === cat));
+    return b;
+  }));
+  if (!cat) return;
+  const p = profiles()[cat.name] || {};
+  const hasRecords = recordsFor(cat).length > 0 || Object.keys(p).length > 0;
+  $('healthEmpty').hidden = hasRecords;
+
+  // Profile
+  const facts = [];
+  if (p.aliases?.length) facts.push(['Shelter name', p.aliases.join(' · ')]);
+  const who = [p.sex, p.neutered ? `neutered${p.neuterDate ? ` ${fmtDay(p.neuterDate)}` : ''}` : null, p.description].filter(Boolean).join(' · ');
+  if (who) facts.push(['Profile', who]);
+  const bday = p.birthday || cat.birthday;
+  if (bday) {
+    const alts = (p.birthdayAlternates || []).map((a) => `Also given as ${fmtDay(a.date)}${a.note ? ` (${a.note})` : ''}`);
+    facts.push(['Birthday', [`${fmtDay(bday)} · ${ageText(bday, m.now)}`, p.birthdayNote, ...alts].filter(Boolean).join('\n'), p.birthdaySources]);
+  }
+  const adopted = p.adopted || cat.adopted;
+  if (adopted) {
+    const next = milestones({ ...cat, adopted, birthday: null }, m.now).find((x) => x.kind === 'gotcha');
+    facts.push(['Adopted', [`${fmtDay(adopted)}${p.adoptedFrom ? ` · ${p.adoptedFrom}` : ''}`, next ? `${next.days === 0 ? 'Gotcha day today' : `Gotcha day in ${plural(next.days, 'day')}`} (${plural(next.years, 'year')})` : ''].filter(Boolean).join('\n'), p.adoptionSources]);
+  }
+  const { latest, exact } = lastVisits(cat);
+  if (latest) {
+    const lines = [latest.date ? `${fmtDay(latest.date)}${latest.clinic ? ` · ${latest.clinic}` : ''}` : `${latest.dateNote || 'Exact date unknown'}${latest.clinic ? ` · ${latest.clinic}` : ''}`];
+    if (!latest.date && exact) lines.push(`Latest exactly dated visit: ${fmtDay(exact.date)}${exact.clinic ? ` · ${exact.clinic}` : ''}`);
+    facts.push(['Last vet visit', lines.join('\n'), latest.sources]);
+  }
+  $('profileCard').replaceChildren(
+    el('div', 'profile-head', avatar(cat), el('div', '', el('h3', '', cat.name), el('p', 'muted small', 'Health record · on this device only')), button('mini', 'Edit profile', () => openProfile(cat))),
+    facts.length
+      ? el('dl', 'profile-facts', ...facts.flatMap(([k, v, src]) => [el('dt', '', k), el('dd', '', ...v.split('\n').map((line, i) => (i ? el('small', '', line) : el('span', '', line))), src ? sourceList(src) : null)]))
+      : el('p', 'empty', `Add ${cat.name}'s birthday, adoption day and shelter name with Edit profile, or import a records file.`),
+    p.notes ? el('p', 'muted small', p.notes) : null);
+
+  // Due: what the clinic last listed, plus your own reminders for him
+  const due = clinicDue(cat);
+  const today = isoDay(m.now);
+  const dueRows = [];
+  if (due) {
+    for (const d of due.items) {
+      const past = d.date < today;
+      dueRows.push(el('div', 'row wrap', el('span', 't wide', fmtDay(d.date)),
+        el('span', 'what', el('b', '', d.item), el('span', 'detail', `Per ${due.reminder.title || 'clinic reminder'}${due.reminder.date ? `, ${fmtDay(due.reminder.date)}` : ''}`),
+          past && due.open ? el('span', 'tag', 'Past due · no visit since on record') : !due.open ? el('span', 'tag set', 'Visit recorded since') : null)));
+    }
+  }
+  for (const r of m.care.reminders.filter((x) => x.cat === 'all' || x.cat === cat.id || x.name === cat.name)) {
+    dueRows.push(el('div', 'row wrap', el('span', 't wide', fmtDay(r.date)), el('span', 'what', el('b', '', r.text), el('span', 'detail', 'Your reminder'), r.date < today ? el('span', 'tag', 'Overdue') : null),
+      el('span', 'actions', button('mini', 'Done', () => completeReminder(r)))));
+  }
+  $('dueList').replaceChildren(...(dueRows.length ? dueRows : [el('p', 'empty', 'Nothing listed as due.')]));
+
+  // Vaccines
+  const vax = vaccineSummary(cat);
+  $('vaccines').replaceChildren(...(vax.length ? vax.map((v) => el('div', 'row wrap', el('span', 't wide', fmtDay(v.date)),
+    el('span', 'what', el('b', '', v.name), el('span', 'detail', [v.record.clinic, v.due ? `Clinic listed due ${fmtDay(v.due.date)} (${fmtDay(v.due.source.date)} reminder)` : ''].filter(Boolean).join(' · ')))))
+    : [el('p', 'empty', 'No vaccines on record yet.')]));
+
+  // History
+  const list = recordsFor(cat);
+  const ordered = view.oldestFirst ? list : [...list].reverse();
+  $('histOrder').textContent = view.oldestFirst ? 'Oldest first' : 'Newest first';
+  $('history').replaceChildren(...(ordered.length ? ordered.map((r) => recordItem(r, m)) : [el('li', 'empty', 'No history yet.')]));
+}
+
+// ---------- editing records and profiles ----------
+let editing = null;
+function openRecord(r = null) {
+  editing = r;
+  const f = $('recordForm');
+  const m = model();
+  f.elements.cats.replaceChildren(...m.cats.map((c) => new Option(c.name, c.name)), new Option('Both', '*'));
+  const cur = m.byId[view.cat] || m.cats[0];
+  f.elements.cats.value = r ? ((r.cats || []).length > 1 ? '*' : r.cats?.[0]) : cur?.name;
+  f.elements.kind.replaceChildren(...Object.entries(RECORD_KINDS).map(([k, v]) => new Option(v.label, k)));
+  f.elements.certainty.replaceChildren(...Object.entries(CERTAINTY).map(([k, v]) => new Option(v, k)));
+  const v = (x) => (x == null ? '' : x);
+  f.elements.kind.value = r?.kind || 'visit';
+  f.elements.certainty.value = r?.certainty || 'documented';
+  f.elements.date.value = v(r?.date);
+  f.elements.knownBy.value = v(r?.knownBy);
+  f.elements.dateNote.value = v(r?.dateNote);
+  f.elements.title.value = v(r?.title);
+  f.elements.clinic.value = v(r?.clinic);
+  f.elements.weightLb.value = v(r?.weightLb);
+  f.elements.vaccines.value = (r?.vaccines || []).join(', ');
+  f.elements.tests.value = (r?.tests || []).join(', ');
+  f.elements.results.value = v(r?.results);
+  f.elements.details.value = v(r?.details);
+  f.elements.due.value = (r?.due || []).map((d) => `${d.date} ${d.item}`).join('\n');
+  f.elements.historical.checked = Boolean(r?.historical);
+  const src = r?.sources?.[0] || {};
+  f.elements.srcLabel.value = v(src.label); f.elements.srcDate.value = v(src.date); f.elements.srcUrl.value = v(src.url);
+  $('recordTitle').textContent = r ? 'Edit record' : 'Add a record';
+  $('recordDelete').hidden = !r;
+  $('recordMsg').textContent = '';
+  $('recordSheet').showModal();
+}
+function saveRecordForm() {
+  const f = $('recordForm').elements;
+  const m = model();
+  const list = (text) => text.split(',').map((x) => x.trim()).filter(Boolean);
+  if (!f.date.value && !f.knownBy.value && !f.dateNote.value.trim()) {
+    $('recordMsg').textContent = 'Add a date, or a "known by" date and a note such as "exact date unknown".';
+    return false;
+  }
+  const due = f.due.value.split('\n').map((line) => line.trim()).filter(Boolean).map((line) => {
+    const [, date, item] = line.match(/^(\d{4}-\d{2}-\d{2})\s+(.+)$/) || [];
+    return date ? { date, item } : null;
+  });
+  if (due.includes(null)) { $('recordMsg').textContent = 'Write each due item as YYYY-MM-DD then what is due, one per line.'; return false; }
+  const rec = {
+    ...(editing || {}),
+    id: editing?.id || crypto.randomUUID(),
+    cats: f.cats.value === '*' ? m.cats.map((c) => c.name) : [f.cats.value],
+    kind: f.kind.value, certainty: f.certainty.value,
+    date: f.date.value || null, knownBy: f.knownBy.value || null, dateNote: f.dateNote.value.trim() || null,
+    title: f.title.value.trim(), clinic: f.clinic.value.trim() || null,
+    weightLb: f.weightLb.value ? Number(f.weightLb.value) : null,
+    vaccines: list(f.vaccines.value), tests: list(f.tests.value),
+    results: f.results.value.trim() || null, details: f.details.value.trim() || null,
+    due, historical: f.historical.checked,
+  };
+  const first = { label: f.srcLabel.value.trim(), date: f.srcDate.value || null, url: f.srcUrl.value.trim() || null };
+  const rest = (editing?.sources || []).slice(1);
+  rec.sources = first.label || first.url ? [first, ...rest] : rest;
+  save(RECORD_KEY, [...records().filter((x) => x.id !== rec.id), rec]);
+  render();
+  return true;
+}
+function openProfile(cat) {
+  const f = $('profileForm');
+  const p = profiles()[cat.name] || {};
+  $('profileTitle').textContent = `${cat.name}'s profile`;
+  f.dataset.cat = cat.name;
+  const v = (x) => (x == null ? '' : x);
+  f.elements.aliases.value = (p.aliases || []).join(', ');
+  f.elements.sex.value = v(p.sex);
+  f.elements.neutered.checked = Boolean(p.neutered);
+  f.elements.description.value = v(p.description);
+  f.elements.birthday.value = v(p.birthday || cat.birthday);
+  f.elements.birthdayNote.value = v(p.birthdayNote);
+  f.elements.altBirthday.value = v(p.birthdayAlternates?.[0]?.date);
+  f.elements.altNote.value = v(p.birthdayAlternates?.[0]?.note);
+  f.elements.adopted.value = v(p.adopted || cat.adopted);
+  f.elements.adoptedFrom.value = v(p.adoptedFrom);
+  f.elements.notes.value = v(p.notes);
+  $('profileSheet').showModal();
+}
+function saveProfileForm() {
+  const f = $('profileForm');
+  const e = f.elements;
+  const all = profiles();
+  const old = all[f.dataset.cat] || {};
+  const alts = old.birthdayAlternates || [];
+  all[f.dataset.cat] = {
+    ...old,
+    aliases: e.aliases.value.split(',').map((x) => x.trim()).filter(Boolean),
+    sex: e.sex.value.trim() || null, neutered: e.neutered.checked, description: e.description.value.trim() || null,
+    birthday: e.birthday.value || null, birthdayNote: e.birthdayNote.value.trim() || null,
+    birthdayAlternates: e.altBirthday.value ? [{ ...(alts[0] || {}), date: e.altBirthday.value, note: e.altNote.value.trim() || null }, ...alts.slice(1)] : alts.slice(1),
+    adopted: e.adopted.value || null, adoptedFrom: e.adoptedFrom.value.trim() || null, notes: e.notes.value.trim() || null,
+  };
+  save(PROFILE_KEY, all);
+  render();
+}
+
+// Bring in a records file (and its profiles). Entries with the same id are updated, so the
+// same file can be imported again after you edit it.
+function importHealth(file, m) {
+  if (!file || typeof file !== 'object') return { profiles: 0, records: 0 };
+  let n = 0, people = 0;
+  if (file.profiles && typeof file.profiles === 'object') {
+    const all = profiles();
+    for (const [name, p] of Object.entries(file.profiles)) {
+      const cat = catFor(name, m) || catFor((p.aliases || [])[0], m);
+      const key = cat ? cat.name : name;
+      all[key] = { ...(all[key] || {}), ...p };
+      people++;
+    }
+    save(PROFILE_KEY, all);
+  }
+  if (Array.isArray(file.records)) {
+    const byId = Object.fromEntries(records().map((r) => [r.id, r]));
+    for (const r of file.records) {
+      if (!r || typeof r.id !== 'string' || !RECORD_KINDS[r.kind]) continue;
+      const cats = (r.cats || []).map((c) => catFor(c, m)?.name || c);
+      byId[r.id] = { ...r, cats };
+      n++;
+    }
+    save(RECORD_KEY, Object.values(byId));
+  }
+  return { profiles: people, records: n };
+}
+
 // ---------- the Log sheet ----------
 const draft = { cat: 'all', kind: 'play', amount: null };
 let toastTimer;
@@ -2333,6 +2775,16 @@ function snapshot(m) {
       feeders_and_fountain: data.feeding?.devices ?? [], meals_last_7_days: (data.feeding?.meals || []).filter((meal) => m.now - new Date(meal.t) < 7 * DAY).length,
       litter_robots: data.robots, other_flags: m.flags.filter((f) => !f.cat).map((f) => f.text),
     },
+    health_records: Object.fromEntries(m.cats.map((c) => {
+      const p = profiles()[c.name] || {};
+      const strip = (src) => (src || []).map((x) => ({ label: x.label, date: x.date }));
+      return [c.name, {
+        profile: { shelter_names: p.aliases || [], sex: p.sex, neutered: p.neutered, description: p.description, birthday: p.birthday || c.birthday || null, birthday_note: p.birthdayNote || null,
+          alternate_birthdays: (p.birthdayAlternates || []).map((a) => ({ date: a.date, note: a.note })), adopted: p.adopted || c.adopted || null, adopted_from: p.adoptedFrom || null },
+        records: recordsFor(c).map((r) => ({ kind: r.kind, certainty: r.certainty, date: r.date, known_by: r.knownBy, date_note: r.dateNote, title: r.title, clinic: r.clinic,
+          weight_lb: r.weightLb, vaccines: r.vaccines, tests: r.tests, results: r.results, details: r.details, listed_due: r.due, historical: r.historical || false, sources: strip(r.sources) })),
+      }];
+    })),
     owner_log_last_30_days: m.logs.filter((e) => m.now - e.when < 30 * DAY).map((e) => ({ when: e.t, for: m.byId[e.cat]?.name || 'both', kind: e.kind, minutes: e.minutes, count: e.count, note: e.note })),
     reminders: m.care.reminders.map((r) => ({ text: r.text, due: r.date, for: m.byId[r.cat]?.name || 'both', repeat_months: r.repeat || 0 })),
     claude_daily_note: data.ai ?? null,
@@ -2357,6 +2809,7 @@ How to answer:
 - Tell the owner to call a vet or emergency clinic right away for: a male cat straining in the litter box, crying while trying to pee, or producing little or no urine (a urinary blockage can be fatal within a day or two); no eating for more than a day; trouble breathing; repeated vomiting; collapse or hiding with lethargy.
 - When the owner says something happened ("Wylie played 20 minutes", "gave them treats"), log it with log_activity and say what you logged. Set reminders with add_reminder when asked or when they agree to one. Do not log things they did not tell you about.
 - If the data is marked as sample data, say that the numbers are samples until their devices are connected.
+- Health records come from the owner's paperwork. Respect their certainty: say "exact date unknown", "unverified" or "owner report" where the record does, never fill in missing dates, results or diagnoses, and name the source when it matters. Clinic due dates belong to the reminder they came from.
 - Do not use emoji.`,
     },
     { type: 'text', text: `Current data:\n${JSON.stringify(snapshot(m))}` },
@@ -2464,6 +2917,17 @@ window.addEventListener('hashchange', syncTab);
 window.addEventListener('popstate', syncTab);
 document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => go(b.dataset.tab)));
 $('refresh').addEventListener('click', loadData);
+$('addRecord').addEventListener('click', () => openRecord());
+$('histOrder').addEventListener('click', () => { view.oldestFirst = !view.oldestFirst; render(); });
+$('healthImport').addEventListener('click', () => $('importFile').click());
+$('recordForm').addEventListener('submit', (e) => { e.preventDefault(); if (saveRecordForm()) $('recordSheet').close(); });
+$('recordDelete').addEventListener('click', () => {
+  if (!editing || !confirm('Delete this record from this device?')) return;
+  save(RECORD_KEY, records().filter((r) => r.id !== editing.id));
+  $('recordSheet').close();
+  render();
+});
+$('profileForm').addEventListener('submit', (e) => { e.preventDefault(); saveProfileForm(); $('profileSheet').close(); });
 $('playCanvas').addEventListener('pointerdown', (e) => {
   const cv = $('playCanvas');
   const scale = cv.width / innerWidth;
@@ -2542,7 +3006,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
   const valid = (x) => x && typeof x.id === 'string' && typeof x.text === 'string' && typeof x.type === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x.date);
   $('export').addEventListener('click', () => {
     const a = el('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify({ care: careItems(), log: logItems(), chonk: load(CHONK_KEY, {}) }, null, 1)], { type: 'application/json' }));
+    a.href = URL.createObjectURL(new Blob([JSON.stringify({ care: careItems(), log: logItems(), chonk: load(CHONK_KEY, {}), profiles: profiles(), records: records() }, null, 1)], { type: 'application/json' }));
     a.download = `cat-care-records-${isoDay(new Date())}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
@@ -2554,6 +3018,12 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
     if (!file) return;
     try {
       const parsed = JSON.parse(await file.text());
+      if (!Array.isArray(parsed) && (parsed.records || parsed.profiles) && !parsed.care) {
+        const got = importHealth(parsed, model());
+        render();
+        $('careMsg').textContent = got.profiles || got.records ? `Imported ${[got.profiles ? plural(got.profiles, 'profile') : '', got.records ? plural(got.records, 'record') : ''].filter(Boolean).join(' and ')}.` : 'Nothing to import in that file.';
+        return;
+      }
       const incoming = Array.isArray(parsed) ? { care: parsed, log: [] } : parsed;
       const validLog = (x) => x && typeof x.id === 'string' && KINDS[x.kind] && !Number.isNaN(Date.parse(x.t));
       if (!Array.isArray(incoming.care) || !incoming.care.every(valid) || !Array.isArray(incoming.log || []) || !(incoming.log || []).every(validLog)) throw new Error('bad file');
@@ -2562,6 +3032,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
       const freshCare = incoming.care.filter((x) => !haveCare.has(x.id));
       const freshLog = (incoming.log || []).filter((x) => !haveLog.has(x.id));
       save(LOG_KEY, [...logItems(), ...freshLog]);
+      if (incoming.records || incoming.profiles) importHealth(incoming, model());
       if (incoming.chonk && typeof incoming.chonk === 'object' && !Array.isArray(incoming.chonk)) save(CHONK_KEY, { ...incoming.chonk, ...load(CHONK_KEY, {}) });
       saveCare([...careItems(), ...freshCare]);
       $('careMsg').textContent = `Imported ${freshCare.length + freshLog.length} new ${freshCare.length + freshLog.length === 1 ? 'entry' : 'entries'}.`;

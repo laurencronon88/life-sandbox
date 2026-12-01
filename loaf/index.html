@@ -136,26 +136,26 @@
     </section>
 
     <section id="tab-care" hidden>
-      <p class="muted small intro">Vet visits, vaccines, medications and reminders. Kept on this device only, never uploaded. Use Export to back up or move them to another device.</p>
-      <h2>Reminders</h2>
+      <div id="careCats" class="seg" role="group" aria-label="Choose a cat"></div>
+      <article id="profileCard" class="panel profile"></article>
+      <article id="healthEmpty" class="panel" hidden>
+        <h3>Bring in his paperwork</h3>
+        <p class="summary">Import a health records file, or add records one at a time. Records stay on this device and are never published.</p>
+        <button type="button" id="healthImport" class="primary">Import records file</button>
+      </article>
+      <h2>Due</h2>
+      <div id="dueList" class="list"></div>
+      <h2>Vaccines</h2>
+      <div id="vaccines" class="list"></div>
+      <h2 class="h2-row">History <button type="button" id="histOrder" class="mini">Newest first</button></h2>
+      <ol id="history" class="history"></ol>
+      <button type="button" id="addRecord" class="primary spaced">Add a record</button>
+      <h2>Your reminders</h2>
       <div id="reminders" class="list"></div>
-      <h2>Records</h2>
-      <div id="records" class="list"></div>
-      <h2>Your log</h2>
-      <div id="myLog" class="list"></div>
-      <h2>Add a record or reminder</h2>
-      <form id="careForm" class="care">
-        <label>Type
-          <select name="type">
-            <option value="reminder">Reminder</option>
-            <option>Vet visit</option>
-            <option>Vaccine</option>
-            <option>Medication</option>
-            <option>Note</option>
-          </select>
-        </label>
+      <form id="careForm" class="care spaced">
+        <input type="hidden" name="type" value="reminder">
         <label>Cat <select name="cat"></select></label>
-        <label class="grow">Details <input name="text" required maxlength="200" placeholder="e.g. Rabies booster"></label>
+        <label class="grow">Reminder <input name="text" required maxlength="200" placeholder="e.g. Book annual exams"></label>
         <label><span id="dateLabel">Due</span> <input name="date" type="date" required></label>
         <label id="repeatField">Repeats
           <select name="repeat">
@@ -168,6 +168,9 @@
         </label>
         <button class="primary">Add</button>
       </form>
+      <h2>Your log</h2>
+      <div id="myLog" class="list"></div>
+      <p class="muted small intro">Health records, reminders and your log are kept on this device only, never uploaded. Export makes a backup file; Import brings in a backup or a records file.</p>
       <p class="careTools">
         <button type="button" id="export" class="secondary">Export</button>
         <button type="button" id="import" class="secondary">Import</button>
@@ -270,6 +273,59 @@
       </div>
     </div>
   </div>
+  <dialog id="recordSheet" class="sheet" aria-labelledby="recordTitle">
+    <form id="recordForm" novalidate>
+      <h3 id="recordTitle">Add a record</h3>
+      <div class="form-grid">
+        <label class="field">Cat <select name="cats"></select></label>
+        <label class="field">Type <select name="kind"></select></label>
+        <label class="field">Date <input name="date" type="date"></label>
+        <label class="field">Certainty <select name="certainty"></select></label>
+        <label class="field">Known by (if exact date unknown) <input name="knownBy" type="date"></label>
+        <label class="field">Date note <input name="dateNote" maxlength="160" placeholder="e.g. Confirmed by a clinic follow-up · exact date unknown"></label>
+        <label class="field wide">Title <input name="title" maxlength="160" placeholder="e.g. Annual exam"></label>
+        <label class="field">Clinic or organisation <input name="clinic" maxlength="120"></label>
+        <label class="field">Weight (lb) <input name="weightLb" type="number" step="0.1" min="0" max="40" inputmode="decimal"></label>
+        <label class="field wide">Vaccines, comma separated <input name="vaccines" maxlength="300" placeholder="e.g. FVRCP, Rabies"></label>
+        <label class="field wide">Tests, comma separated <input name="tests" maxlength="300"></label>
+        <label class="field wide">Results <input name="results" maxlength="400" placeholder="Leave blank if not on the paperwork"></label>
+        <label class="field wide">Details <textarea name="details" rows="3" maxlength="2000"></textarea></label>
+        <label class="field wide">Listed as due, one per line: YYYY-MM-DD then the item <textarea name="due" rows="2" placeholder="2027-01-15 Annual exam"></textarea></label>
+        <label class="check wide"><input name="historical" type="checkbox"> Historical (kept for the record)</label>
+        <label class="field">Source <input name="srcLabel" maxlength="160" placeholder="e.g. Clinic invoice"></label>
+        <label class="field">Source date <input name="srcDate" type="date"></label>
+        <label class="field wide">Source link (private) <input name="srcUrl" type="url" maxlength="600"></label>
+      </div>
+      <p id="recordMsg" class="sheet-msg" role="alert"></p>
+      <div class="sheet-actions">
+        <button type="button" id="recordDelete" class="secondary" hidden>Delete</button>
+        <button type="button" class="secondary" onclick="this.closest('dialog').close()">Cancel</button>
+        <button class="primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="profileSheet" class="sheet" aria-labelledby="profileTitle">
+    <form id="profileForm">
+      <h3 id="profileTitle">Profile</h3>
+      <div class="form-grid">
+        <label class="field wide">Shelter and other names, comma separated <input name="aliases" maxlength="200"></label>
+        <label class="field">Sex <input name="sex" maxlength="40" placeholder="e.g. Male"></label>
+        <label class="check"><input name="neutered" type="checkbox"> Neutered</label>
+        <label class="field wide">Description <input name="description" maxlength="200" placeholder="e.g. Tabby mix"></label>
+        <label class="field">Birthday shown <input name="birthday" type="date"></label>
+        <label class="field">Birthday note <input name="birthdayNote" maxlength="160"></label>
+        <label class="field">Other birthday given <input name="altBirthday" type="date"></label>
+        <label class="field">Where it comes from <input name="altNote" maxlength="160"></label>
+        <label class="field">Adopted <input name="adopted" type="date"></label>
+        <label class="field">Adopted from <input name="adoptedFrom" maxlength="120"></label>
+        <label class="field wide">Notes <textarea name="notes" rows="2" maxlength="1000"></textarea></label>
+      </div>
+      <div class="sheet-actions">
+        <button type="button" class="secondary" onclick="this.closest('dialog').close()">Cancel</button>
+        <button class="primary">Save</button>
+      </div>
+    </form>
+  </dialog>
   <p id="toast" class="toast" role="status" hidden></p>
 </div>
 <script src="app.js"></script>

@@ -24,6 +24,18 @@ Demo, with sample numbers and its own separate saved data: https://laurencronon8
 
 Tapping a visit in the log changes whose it was. Corrections are stored in that browser only.
 
+## Health records
+
+The Care tab keeps a health record per cat, on the device only (never published, not even encrypted):
+
+- **Profile:** shelter names (so old paperwork maps to the right cat), sex, neutered, description, the birthday shown plus any other birthday a document gives, adoption date and organisation, each with its sources.
+- **Last vet visit:** the latest visit on record; when its exact date is unknown, the date note shows instead, with the latest exactly dated visit underneath.
+- **Due:** what the clinic last listed as due, tied to the reminder it came from, plus your own reminders. An item stays open until a visit is recorded after that reminder, and past-due items show once per cat under Worth a look.
+- **Vaccines:** the latest date for each vaccine, with the clinic's due date when one is listed.
+- **History:** every event, newest or oldest first, typed as vet visit, procedure, vaccine, test, test result, symptom, appointment, clinic reminder, adoption or note, with its certainty (documented, exact date unknown, attendance unverified, owner report, reported by others, estimate). Source links sit in each record's private details. Missing dates, results and clinical details stay blank.
+
+Records are added and edited in the app, or imported from a records file (`{"profiles": {...}, "records": [...]}`) with Import; importing the same file again updates entries by id. Export includes them. The Ask tab sees them, without source links; the daily note does not.
+
 ## Password
 
 Add a `DATA_PASSWORD` repository secret and the collector encrypts everything it publishes (AES-256-GCM with a key from PBKDF2-SHA256, see `collector/storage.py`). The app then opens on a lock screen and decrypts in the browser once you enter the password; "Remember on this device" keeps it unlocked there, and "Lock on this device" on the Care tab forgets it. Without the secret the data is published unencrypted and there is no lock screen, because a lock on public data would protect nothing.
