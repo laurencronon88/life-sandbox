@@ -8,7 +8,7 @@ const STALE_MINUTES = 90;
 const FIX_KEY = 'litter-watch-corrections';
 const CARE_KEY = 'litter-watch-care';
 const DAY = 864e5;
-const TABS = ['today', 'trends', 'care', 'devices'];
+const TABS = ['today', 'trends', 'care', 'ask', 'devices'];
 // Photos of the cats, matched by first name (case does not matter).
 const PHOTOS = { walter: 'assets/walter.jpg', wylie: 'assets/wylie.jpg' };
 const HERO_PHOTO = 'assets/walter-and-wylie.jpg';
@@ -177,6 +177,46 @@ function milestones(cat, now) {
   return out;
 }
 
+// ---------- your own log: play, treats, bonding, health notes ----------
+const LOG_KEY = 'litter-watch-log';
+const PLAY_GOAL = 15; // minutes a day
+const KINDS = {
+  play: { label: 'Play', group: 'play', amount: 'minutes', quick: [5, 10, 15, 20, 30] },
+  brush: { label: 'Brushing', group: 'bond' },
+  cuddle: { label: 'Cuddles', group: 'bond' },
+  treat: { label: 'Treat', group: 'treat', amount: 'count', quick: [1, 2, 3] },
+  vomit: { label: 'Hairball or vomit', group: 'health' },
+  noeat: { label: "Didn't eat", group: 'health' },
+  note: { label: 'Note', group: 'note' },
+};
+const logItems = () => load(LOG_KEY, []);
+function saveLog(items) {
+  if (!save(LOG_KEY, items)) toast('This browser is not saving data, so the log will be lost when the page closes.');
+  render();
+}
+const forCat = (entry, cat) => entry.cat === 'all' || entry.cat === cat.id;
+function logText(e, who) {
+  switch (e.kind) {
+    case 'play': return `${who} played${e.minutes ? ` ${e.minutes} min` : ''}`;
+    case 'brush': return `${who} got brushed`;
+    case 'cuddle': return `Cuddles with ${who}`;
+    case 'treat': return `${who} had ${plural(e.count || 1, 'treat')}`;
+    case 'vomit': return `${who}: hairball or vomit`;
+    case 'noeat': return `${who} didn't eat`;
+    default: return `${who}: note`;
+  }
+}
+
+// Happy Cat: a day where he played 15 minutes, got some one-on-one time, and scored 67+.
+function dayGoals(cat, date, score) {
+  const k = isoDay(date);
+  const on = cat.logs.filter((e) => isoDay(e.when) === k);
+  const play = on.filter((e) => e.kind === 'play').reduce((sum, e) => sum + (e.minutes || 0), 0);
+  const bond = on.some((e) => KINDS[e.kind]?.group === 'bond');
+  const well = score != null && score >= 67;
+  return { play, bond, well, happy: play >= PLAY_GOAL && bond && well };
+}
+
 // ---------- model: everything the screens show, worked out once ----------
 function careItems() { return load(CARE_KEY, []); }
 
@@ -210,8 +250,11 @@ function model() {
   const flags = [];
   const add = (cat, text) => { const f = { cat, text }; flags.push(f); if (cat) cat.flags.push(f); };
 
+  const logs = logItems().map((e) => ({ ...e, when: new Date(e.t) })).sort((a, b) => b.when - a.when);
   const midnight = new Date(now); midnight.setHours(0, 0, 0, 0);
   for (const cat of cats) {
+    cat.logs = logs.filter((e) => forCat(e, cat));
+    cat.treatsToday = cat.logs.filter((e) => e.kind === 'treat' && isoDay(e.when) === today).reduce((sum, e) => sum + (e.count || 1), 0);
     const mine = visits.filter((v) => v.cat === cat);
     const sure = mine.filter((v) => !v.guess);
     const recent = sure.filter((v) => now - v.when < 7 * DAY).map((v) => v.weight);
@@ -229,7 +272,15 @@ function model() {
     cat.weightChange = recent.length >= 5 && cat.weightBefore ? (cat.weightNow - cat.weightBefore) / cat.weightBefore : null;
 
     if (cat.last && now - cat.last.when > DAY) add(cat, `No litter box visit since ${dayName(cat.last.when).replace(/^(Today|Yesterday)$/, (w) => w.toLowerCase())} at ${timeFmt.format(cat.last.when)}`);
-    else if (cat.perDay >= 1 && cat.today >= Math.max(cat.perDay * 2, cat.perDay + 3)) add(cat, `${cat.today} litter box visits today, about double the usual ${cat.perDay.toFixed(1)}`);
+    else if (cat.perDay >= 1 && cat.today >= Math.max(cat.perDay * 2, cat.perDay + 3)) {
+      add(cat, `${cat.today} litter box visits today, about double the usual ${cat.perDay.toFixed(1)}` + (cat.gender === 'male'
+        ? '. In male cats, frequent trips can mean a urinary blockage, which is an emergency: if he is straining or little comes out, call your vet now'
+        : ''));
+    }
+    const vomits = cat.logs.filter((e) => e.kind === 'vomit' && now - e.when < 7 * DAY).length;
+    if (vomits >= 2) add(cat, `${vomits} hairballs or vomits logged this week`);
+    const skipped = cat.logs.find((e) => e.kind === 'noeat' && now - e.when < DAY);
+    if (skipped) add(cat, `Logged as not eating ${dayName(skipped.when).replace(/^(Today|Yesterday)$/, (w) => w.toLowerCase())}. Cats shouldn't go a day without food; call your vet if he still isn't eating`);
     if (cat.weightChange != null && Math.abs(cat.weightChange) >= 0.05) {
       add(cat, `Weight ${cat.weightChange < 0 ? 'down' : 'up'} ${Math.abs(cat.weightChange * 100).toFixed(0)}% in about a month (${cat.weightBefore.toFixed(1)} → ${cat.weightNow.toFixed(1)} lb)`);
     }
@@ -263,6 +314,23 @@ function model() {
       const end = new Date(d); end.setHours(23, 59, 59, 999);
       return { date: d, ...scoreAt(cat, Math.min(end, now), water) };
     });
+    const days = cat.history.map((h) => dayGoals(cat, h.date, h.score));
+    cat.goals = days[days.length - 1];
+    let streak = 0;
+    for (let i = days.length - 1; i >= 0; i--) {
+      if (days[i].happy) streak++;
+      else if (i < days.length - 1) break; // today is still in progress
+    }
+    cat.streak = streak;
+    const week = days.slice(-7);
+    cat.happyWeek = week.filter((d) => d.happy).length;
+    cat.badges = [
+      { name: 'Happy Cat', earned: cat.goals.happy, how: 'Hit all three goals today' },
+      { name: 'Playmate', earned: week.filter((d) => d.play > 0).length >= 5, how: 'Play logged on 5 of the last 7 days' },
+      { name: 'Well groomed', earned: cat.logs.filter((e) => e.kind === 'brush' && now - e.when < 7 * DAY).length >= 3, how: 'Brushed 3 times in a week' },
+      { name: 'Steady', earned: cat.weightChange != null && Math.abs(cat.weightChange) < 0.02, how: 'Weight steady over a month' },
+      { name: 'On a roll', earned: streak >= 7, how: '7 Happy Cat days in a row' },
+    ];
   }
 
   const soon = isoDay(new Date(now.getTime() + 30 * DAY));
@@ -271,7 +339,7 @@ function model() {
   for (const item of reminders.filter((x) => x.date <= today)) {
     add(byId[item.cat] || null, item.date === today ? `${item.text} is due today` : `${item.text} was due ${dateFmt.format(fromDay(item.date))}`);
   }
-  return { now, cats, byId, visits, flags, water, care };
+  return { now, cats, byId, visits, flags, water, care, logs };
 }
 
 // ---------- shared pieces ----------
@@ -312,11 +380,13 @@ function render() {
   renderTrends(m);
   renderCare(m);
   renderDevices(m);
+  renderAsk(m);
   for (const tab of TABS) {
     $(`tab-${tab}`).hidden = view.tab !== tab;
     const b = document.querySelector(`[data-tab="${tab}"]`);
     if (view.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   }
+  $('fab').hidden = view.tab === 'ask';
   $('badge').hidden = !m.flags.length;
   $('badge').textContent = m.flags.length;
 }
@@ -395,6 +465,22 @@ function catCard(cat, m) {
     ]),
   );
   card.style.setProperty('--cat', cat.color);
+  const g = cat.goals;
+  const goal = (label, done, text) => el('span', `goal${done ? ' done' : ''}`, el('i', '', done ? '✓' : ''), el('span', '', label), el('small', '', text));
+  card.append(el('div', `happy${g.happy ? ' won' : ''}`,
+    el('div', 'happy-head',
+      el('span', 'happy-title', g.happy ? `${cat.name} is a Happy Cat today` : 'Happy Cat goals'),
+      cat.streak ? el('span', 'streak', `${plural(cat.streak, 'day')} streak`) : el('span', 'streak dim', `${cat.happyWeek}/7 this week`)),
+    el('div', 'goals',
+      goal('Play', g.play >= PLAY_GOAL, `${Math.min(g.play, PLAY_GOAL)}/${PLAY_GOAL} min`),
+      goal('Bonding', g.bond, g.bond ? 'done' : 'brush or cuddle'),
+      goal('Wellness', g.well, cat.wellness.score == null ? '–' : `${cat.wellness.score}%`)),
+    cat.treatsToday ? el('p', 'treatnote', `${plural(cat.treatsToday, 'treat')} today${cat.treatsToday > 5 ? '. That is plenty: treats should stay under about a tenth of his food' : ''}`) : null,
+    el('div', 'quicklog',
+      button('mini', '+ Play', () => openLog(cat.id, 'play')),
+      button('mini', '+ Bonding', () => openLog(cat.id, 'cuddle')),
+      button('mini', '+ Treat', () => openLog(cat.id, 'treat')),
+      button('mini', '+ More', () => openLog(cat.id)))));
   if (cat.flags.length) card.append(el('ul', 'catflags', ...cat.flags.map((f) => el('li', '', f.text))));
   card.append(button('link', `${cat.name}'s trends →`, () => { view.cat = cat.id; go('trends'); }));
   return card;
@@ -407,6 +493,12 @@ function tile(label, value, sub, warn) {
 }
 
 function renderToday(m) {
+  const note = data.ai;
+  $('aiNote').hidden = !note?.text;
+  if (note?.text) {
+    $('aiDate').textContent = note.date === isoDay(m.now) ? 'today' : dayFmt.format(fromDay(note.date));
+    $('aiText').textContent = note.text;
+  }
   $('catCards').replaceChildren(...m.cats.map((c) => catCard(c, m)));
 
   const tiles = [];
@@ -426,8 +518,12 @@ function renderToday(m) {
   const since = m.now - DAY;
   const deviceName = Object.fromEntries((data.feeding?.devices || []).map((d) => [d.id, d.name]));
   const events = [
+    ...m.logs.filter((e) => e.when >= since).map((e) => {
+      const who = m.byId[e.cat];
+      return { when: e.when, cats: who ? [who] : m.cats, color: 'var(--green)', text: logText(e, who ? who.name : 'Both boys'), detail: e.note || 'you logged this' };
+    }),
     ...m.visits.filter((v) => v.when >= since).map((v) => ({
-      when: v.when, color: v.cat ? v.cat.color : 'var(--unknown)',
+      when: v.when, cats: v.cat ? [v.cat] : null, color: v.cat ? v.cat.color : 'var(--unknown)',
       text: v.cat ? `${v.cat.name} visited the litter box` : 'Litter box visit, cat unknown',
       detail: `${v.weight.toFixed(1)} lb${v.guess && v.cat ? ' · best guess' : ''}`,
     })),
@@ -449,8 +545,10 @@ function renderToday(m) {
   $('moreEvents').hidden = showAll;
   $('moreEvents').textContent = `Show all ${events.length}`;
   $('timeline').replaceChildren(...(events.length ? events.slice(0, showAll ? undefined : 6).map((e) => {
-    const dot = el('i', 'dot'); dot.style.background = e.color;
-    return el('li', 'row', el('span', 't', timeFmt.format(e.when)), dot, el('span', 'what', e.text, e.detail ? el('span', 'detail', e.detail) : null));
+    let lead;
+    if (e.cats) lead = el('span', 'faces', ...e.cats.map((c) => avatar(c, 'xs')));
+    else { lead = el('i', 'dot'); lead.style.background = e.color; }
+    return el('li', 'row', el('span', 't', timeFmt.format(e.when)), lead, el('span', 'what', e.text, e.detail ? el('span', 'detail', e.detail) : null));
   }) : [el('li', 'empty', 'Nothing recorded in the last 24 hours.')]));
 
   const coming = [
@@ -522,6 +620,10 @@ function renderTrends(m) {
     const byDay = {};
     for (const v of cat.visits) if (!v.guess && m.now - v.when < 60 * DAY) (byDay[isoDay(v.when)] ||= []).push(v.weight);
     const points = Object.entries(byDay).map(([k, ws]) => ({ date: fromDay(k), w: median(ws) })).sort((a, b) => a.date - b.date);
+    $('badgeTitle').textContent = `${cat.name}'s badges`;
+    const earned = cat.badges.filter((b) => b.earned).length;
+    $('badgeSummary').textContent = `${earned} of ${cat.badges.length} earned. ${cat.streak ? `${plural(cat.streak, 'day')} Happy Cat streak.` : `${cat.happyWeek} Happy Cat ${cat.happyWeek === 1 ? 'day' : 'days'} this week.`}`;
+    $('badges').replaceChildren(...cat.badges.map((b) => el('div', `badge-card${b.earned ? ' earned' : ''}`, el('span', 'medal', b.earned ? '★' : '☆'), el('b', '', b.name), el('small', '', b.how))));
     $('scoreTitle').textContent = `${cat.name}'s wellness`;
     const scored = cat.history.filter((h) => h.score != null);
     $('scoreSummary').textContent = scored.length
@@ -566,7 +668,9 @@ function renderLog(m) {
   for (const v of m.visits.slice(0, view.shown)) {
     const k = isoDay(v.when);
     if (k !== lastDay) { lastDay = k; log.append(el('p', 'logday', dayName(v.when))); }
-    const dot = el('i', 'dot'); dot.style.background = v.cat ? v.cat.color : 'var(--unknown)';
+    let dot;
+    if (v.cat) dot = avatar(v.cat, 'xs');
+    else { dot = el('i', 'dot'); dot.style.background = 'var(--unknown)'; }
     const who = el('span', 'what strong', v.cat ? v.cat.name : 'Unassigned');
     if (v.guess && v.cat) who.append(el('span', 'tag', 'Best guess'));
     if (v.fixed) who.append(el('span', 'tag set', 'Set by you'));
@@ -610,6 +714,13 @@ function renderCare(m) {
     const tag = item.date < today ? ['Overdue', 'tag'] : item.date === today ? ['Due today', 'tag'] : item.repeat ? [`Repeats ${REPEATS[item.repeat]}`, 'tag set'] : null;
     return row(item, tag, [button('mini', 'Done', () => completeReminder(item)), button('mini', 'Delete', remove(item))]);
   }) : [el('p', 'empty', 'No reminders yet.')]));
+  $('myLog').replaceChildren(...(m.logs.length ? m.logs.slice(0, 40).map((e) => {
+    const who = m.byId[e.cat];
+    return el('div', 'row wrap',
+      el('span', 't wide', `${dayName(e.when)} ${timeFmt.format(e.when)}`),
+      el('span', 'what', el('b', '', logText(e, who ? who.name : 'Both boys')), e.note ? el('span', 'detail', e.note) : null),
+      el('span', 'actions', button('mini', 'Delete', () => { if (confirm('Delete this log entry?')) saveLog(logItems().filter((x) => x.id !== e.id)); })));
+  }) : [el('p', 'empty', 'Nothing logged yet. Tap Log to add play, treats, brushing and more.')]));
   const records = careItems().filter((x) => x.type !== 'reminder').sort((a, b) => b.date.localeCompare(a.date));
   $('records').replaceChildren(...(records.length
     ? records.map((item) => row(item, [item.type, 'tag set'], [button('mini', 'Delete', remove(item))]))
@@ -622,6 +733,7 @@ function deviceCard(kind, name, big, sub, rows, accent) {
   return card;
 }
 function renderDevices() {
+  $('connect').hidden = !(data.demo || data.note);
   const days = (n) => (n == null ? '–' : plural(n, 'day'));
   const cards = data.robots.map((r) => deviceCard('Litter box', r.name, r.online ? r.status : 'Offline', null,
     [['Litter', `${r.litter_level}%`], ['Drawer', `${r.waste_drawer_level}% full`], ['Wi-Fi', r.online ? 'Online' : 'Offline']], 'var(--c0)'));
@@ -650,6 +762,278 @@ function renderDevices() {
   }) : [el('p', 'empty', 'No meals recorded yet.')]));
 }
 
+// ---------- the Log sheet ----------
+const draft = { cat: 'all', kind: 'play', amount: null };
+let toastTimer;
+function toast(text) {
+  $('toast').textContent = text;
+  $('toast').hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { $('toast').hidden = true; }, 3200);
+}
+function localInput(date) {
+  return `${isoDay(date)}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+function chip(label, pressed, onClick, lead) {
+  const b = button('chip', '', onClick);
+  if (lead) b.append(lead);
+  b.append(label);
+  b.setAttribute('aria-pressed', String(pressed));
+  return b;
+}
+function renderLogSheet() {
+  if (!data) return;
+  const cats = data.cats.map((c, i) => ({ ...c, color: `var(--c${i % 4})` }));
+  $('logCats').replaceChildren(
+    ...cats.map((c) => chip(c.name, draft.cat === c.id, () => { draft.cat = c.id; renderLogSheet(); }, avatar(c, 'xs'))),
+    chip('Both', draft.cat === 'all', () => { draft.cat = 'all'; renderLogSheet(); }, el('span', 'faces', ...cats.map((c) => avatar(c, 'xs')))));
+  $('logKinds').replaceChildren(...Object.entries(KINDS).map(([k, v]) => chip(v.label, draft.kind === k, () => {
+    draft.kind = k;
+    draft.amount = v.quick ? v.quick[Math.min(2, v.quick.length - 1)] : null;
+    renderLogSheet();
+  })));
+  const kind = KINDS[draft.kind];
+  $('logAmount').hidden = !kind.quick;
+  if (kind.quick) {
+    $('logAmount').replaceChildren(...kind.quick.map((n) => chip(kind.amount === 'minutes' ? `${n} min` : plural(n, 'treat'), draft.amount === n, () => { draft.amount = n; renderLogSheet(); })));
+  }
+  const who = cats.find((c) => c.id === draft.cat);
+  $('logTitle').textContent = 'Log for';
+  $('logSave').textContent = `Save for ${who ? who.name : 'both'}`;
+}
+function openLog(catId = 'all', kind) {
+  draft.cat = catId;
+  if (kind) { draft.kind = kind; draft.amount = KINDS[kind].quick ? KINDS[kind].quick[Math.min(2, KINDS[kind].quick.length - 1)] : null; }
+  $('logForm').elements.note.value = '';
+  $('logForm').elements.when.value = localInput(new Date());
+  renderLogSheet();
+  $('logSheet').showModal();
+}
+function saveDraft() {
+  const f = $('logForm').elements;
+  const when = new Date(f.when.value);
+  const entry = { id: crypto.randomUUID(), t: (Number.isNaN(when.getTime()) ? new Date() : when).toISOString(), cat: draft.cat, kind: draft.kind };
+  const kind = KINDS[draft.kind];
+  if (kind.amount === 'minutes') entry.minutes = draft.amount || 0;
+  if (kind.amount === 'count') entry.count = draft.amount || 1;
+  if (f.note.value.trim()) entry.note = f.note.value.trim();
+  const who = data.cats.find((c) => c.id === draft.cat);
+  saveLog([...logItems(), entry]);
+  toast(`Logged: ${logText(entry, who ? who.name : 'both boys')}`);
+}
+
+// ---------- Ask: a conversation with Claude about the boys ----------
+// Runs in the browser with the owner's own API key, kept on this device only.
+const KEY_KEY = 'litter-watch-anthropic-key';
+const CHAT_MODEL = 'claude-opus-5-5';
+const SDK_URL = new URL('vendor/anthropic-sdk.js', document.currentScript?.src || location.href).href;
+let sdk = null;
+let chat = [];      // the conversation as sent to the API
+let chatView = [];  // what the screen shows: {role: 'user' | 'assistant' | 'note', text}
+let chatBusy = false;
+
+async function loadSdk() {
+  if (window.LITTER_WATCH_PREVIEW) throw new Error('preview');
+  if (!sdk) sdk = (await import(SDK_URL)).default;
+  return sdk;
+}
+
+const TOOLS = [
+  {
+    name: 'log_activity',
+    description: "Add an entry to the owner's log for one cat or both: play (minutes), brushing, cuddles, a treat (count), a hairball or vomit, not eating, or a note. Use it when the owner says something happened. Use 0 for minutes or count when they don't apply, and an empty note when there is none.",
+    strict: true,
+    input_schema: {
+      type: 'object', additionalProperties: false, required: ['cat', 'kind', 'minutes', 'count', 'note'],
+      properties: {
+        cat: { type: 'string', description: 'The cat\'s name, or "both"' },
+        kind: { type: 'string', enum: Object.keys(KINDS) },
+        minutes: { type: 'integer', description: 'Minutes of play; 0 otherwise' },
+        count: { type: 'integer', description: 'Number of treats; 0 otherwise' },
+        note: { type: 'string', description: 'Short detail, or ""' },
+      },
+    },
+  },
+  {
+    name: 'add_reminder',
+    description: 'Add a care reminder (vet visit, vaccine, medication, flea treatment, nail trim and so on) on a date. Use it when the owner asks for a reminder or agrees to one you suggested.',
+    strict: true,
+    input_schema: {
+      type: 'object', additionalProperties: false, required: ['cat', 'text', 'date', 'repeat_months'],
+      properties: {
+        cat: { type: 'string', description: 'The cat\'s name, or "both"' },
+        text: { type: 'string' },
+        date: { type: 'string', description: 'Due date as YYYY-MM-DD' },
+        repeat_months: { type: 'integer', description: '0 for no repeat, or 1, 3, 6 or 12' },
+      },
+    },
+  },
+];
+
+function runTool(name, input, m) {
+  const pick = (who) => {
+    const w = String(who || '').trim().toLowerCase();
+    if (!w || w === 'both' || w === 'all') return 'all';
+    return m.cats.find((c) => c.name.toLowerCase() === w || c.name.toLowerCase().startsWith(w))?.id;
+  };
+  const cat = pick(input?.cat);
+  if (!cat) return { ok: false, text: `No cat called "${input?.cat}". The cats are ${joinNames(m.cats.map((c) => c.name))}.` };
+  const who = m.byId[cat]?.name || 'both boys';
+  if (name === 'log_activity') {
+    if (!KINDS[input.kind]) return { ok: false, text: `Unknown kind "${input.kind}".` };
+    const entry = { id: crypto.randomUUID(), t: new Date().toISOString(), cat, kind: input.kind };
+    if (input.kind === 'play') entry.minutes = Math.max(0, Math.min(600, input.minutes | 0));
+    if (input.kind === 'treat') entry.count = Math.max(1, Math.min(50, input.count | 0));
+    if (input.note) entry.note = String(input.note).slice(0, 200);
+    save(LOG_KEY, [...logItems(), entry]);
+    return { ok: true, text: `Logged: ${logText(entry, who)}` };
+  }
+  if (name === 'add_reminder') {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date || '') || Number.isNaN(fromDay(input.date).getTime())) return { ok: false, text: 'The date must be YYYY-MM-DD.' };
+    const item = { id: crypto.randomUUID(), type: 'reminder', cat, text: String(input.text || '').slice(0, 200), date: input.date };
+    if ([1, 3, 6, 12].includes(input.repeat_months)) item.repeat = input.repeat_months;
+    if (!item.text) return { ok: false, text: 'The reminder needs a description.' };
+    save(CARE_KEY, [...careItems(), item]);
+    return { ok: true, text: `Reminder set: ${item.text} for ${who}, ${dateFmt.format(fromDay(item.date))}${item.repeat ? `, repeating ${REPEATS[item.repeat]}` : ''}` };
+  }
+  return { ok: false, text: `Unknown tool ${name}.` };
+}
+
+function snapshot(m) {
+  const days14 = lastDays(m.now, 14).map(isoDay);
+  const dailyWeights = (cat) => {
+    const byDay = {};
+    for (const v of cat.visits) if (!v.guess && m.now - v.when < 35 * DAY) (byDay[isoDay(v.when)] ||= []).push(v.weight);
+    return Object.fromEntries(Object.entries(byDay).sort().map(([k, ws]) => [k, +median(ws).toFixed(2)]));
+  };
+  return {
+    now: m.now.toString(),
+    sample_data: Boolean(data.demo || data.note),
+    cats: m.cats.map((c) => ({
+      name: c.name, gender: c.gender ?? null, birthday: c.birthday ?? null, came_home: c.adopted ?? null,
+      wellness_today: c.wellness, wellness_last_14_days: c.history.map((h) => h.score),
+      happy_cat: { goals_today: c.goals, streak_days: c.streak, happy_days_this_week: c.happyWeek, badges_earned: c.badges.filter((b) => b.earned).map((b) => b.name), treats_today: c.treatsToday },
+      litter: { last_visit: c.last?.t ?? null, visits_last_24h: c.last24, usual_per_day: +c.perDay.toFixed(1), visits_per_day_last_14: Object.fromEntries(days14.map((k) => [k, c.visits.filter((v) => isoDay(v.when) === k).length])) },
+      weight_lb: { this_week: c.weightNow ? +c.weightNow.toFixed(2) : null, about_a_month_ago: c.weightBefore ? +c.weightBefore.toFixed(2) : null, change_pct: c.weightChange == null ? null : +(c.weightChange * 100).toFixed(1), daily_median_last_35_days: dailyWeights(c) },
+      flags: c.flags.map((f) => f.text),
+    })),
+    household: {
+      water_ml_per_day: m.water ? m.water.days.slice(-14) : null, water_usual_ml: m.water?.usual ?? null, water_today_ml: m.water?.todayMl ?? null,
+      feeders_and_fountain: data.feeding?.devices ?? [], meals_last_7_days: (data.feeding?.meals || []).filter((meal) => m.now - new Date(meal.t) < 7 * DAY).length,
+      litter_robots: data.robots, other_flags: m.flags.filter((f) => !f.cat).map((f) => f.text),
+    },
+    owner_log_last_30_days: m.logs.filter((e) => m.now - e.when < 30 * DAY).map((e) => ({ when: e.t, for: m.byId[e.cat]?.name || 'both', kind: e.kind, minutes: e.minutes, count: e.count, note: e.note })),
+    reminders: m.care.reminders.map((r) => ({ text: r.text, due: r.date, for: m.byId[r.cat]?.name || 'both', repeat_months: r.repeat || 0 })),
+    claude_daily_note: data.ai ?? null,
+  };
+}
+
+function systemPrompt(m) {
+  const names = joinNames(m.cats.map((c) => c.name));
+  return [
+    {
+      type: 'text',
+      text: `You are the care companion inside Cat Check-in, a personal wellness app for ${names}. Their owner loves them and checks in from wherever they are. Be warm and personal, and use the cats' names.
+
+What you can see, as JSON after these instructions: a Litter-Robot 4 that weighs each cat on every visit (visits and weights per cat; "best guess" visits are ones the weight could not settle), PETLIBRO feeders (meals dispensed for the whole household, not per cat), a PETLIBRO fountain (water drunk by the household, not per cat), and the owner's own log (play, brushing, cuddles, treats, hairballs, not eating, notes) and care reminders. There is no activity, sleep or location sensor; say so if asked about those rather than guessing.
+
+The app's wellness score (0-100) combines litter routine (40%), weight steadiness over a month (40%) and household water (20%). A Happy Cat day means 15 minutes of logged play, some bonding (brushing or cuddles) and a wellness score of 67 or more.
+
+How to answer:
+- Keep it short: two to five sentences unless the owner asks for more. Lead with the answer, then the numbers that support it.
+- Point out patterns and what might explain them, what to watch, and practical ideas (play, enrichment, grooming, hydration, litter box care).
+- You are not a vet and do not diagnose. Say when a vet visit makes sense.
+- Tell the owner to call a vet or emergency clinic right away for: a male cat straining in the litter box, crying while trying to pee, or producing little or no urine (a urinary blockage can be fatal within a day or two); no eating for more than a day; trouble breathing; repeated vomiting; collapse or hiding with lethargy.
+- When the owner says something happened ("Wylie played 20 minutes", "gave them treats"), log it with log_activity and say what you logged. Set reminders with add_reminder when asked or when they agree to one. Do not log things they did not tell you about.
+- If the data is marked as sample data, say that the numbers are samples until their devices are connected.`,
+    },
+    { type: 'text', text: `Current data:\n${JSON.stringify(snapshot(m))}` },
+  ];
+}
+
+function chatError(err) {
+  if (err?.message === 'preview') return 'Ask works in the installed app, not in this preview file.';
+  if (sdk && err instanceof sdk.AuthenticationError) return "That API key didn't work. Use Forget key and save it again.";
+  if (sdk && err instanceof sdk.PermissionDeniedError) return "That API key isn't allowed to use this model. Check your Anthropic account.";
+  if (sdk && err instanceof sdk.RateLimitError) return 'Claude is busy right now. Try again in a minute.';
+  if (sdk && err instanceof sdk.APIConnectionError) return "Couldn't reach Anthropic. Check your connection.";
+  if (sdk && err instanceof sdk.APIError) return `Something went wrong (${err.status ?? 'error'}). Try again.`;
+  return "Couldn't reach Claude. Try again.";
+}
+
+async function ask(text) {
+  if (chatBusy || !text.trim()) return;
+  chatBusy = true;
+  const before = chat.length;
+  chat.push({ role: 'user', content: text });
+  chatView.push({ role: 'user', text });
+  renderChat(true);
+  try {
+    const Anthropic = await loadSdk();
+    const client = new Anthropic({ apiKey: load(KEY_KEY, ''), dangerouslyAllowBrowser: true });
+    for (let step = 0; step < 6; step++) {
+      const m = model();
+      const res = await client.beta.messages.create({
+        model: CHAT_MODEL,
+        max_tokens: 16000,
+        betas: ['server-side-fallback-2026-07-01'],
+        fallbacks: 'default',
+        output_config: { effort: 'low' },
+        system: systemPrompt(m),
+        tools: TOOLS,
+        messages: chat,
+      });
+      chat.push({ role: 'assistant', content: res.content });
+      const said = res.content.filter((b) => b.type === 'text').map((b) => b.text).join('\n\n').trim();
+      if (said) chatView.push({ role: 'assistant', text: said });
+      if (res.stop_reason === 'refusal') { chatView.push({ role: 'note', text: "Claude couldn't help with that one. Try asking another way." }); break; }
+      if (res.stop_reason !== 'tool_use') break;
+      const results = res.content.filter((b) => b.type === 'tool_use').map((b) => {
+        const out = runTool(b.name, b.input, m);
+        chatView.push({ role: 'note', text: out.text });
+        return { type: 'tool_result', tool_use_id: b.id, content: out.text, is_error: !out.ok };
+      });
+      chat.push({ role: 'user', content: results });
+      render();
+    }
+  } catch (err) {
+    chat.length = before; // drop the unanswered turn so the next question starts clean
+    chatView.push({ role: 'note', text: chatError(err) });
+  } finally {
+    chatBusy = false;
+    render();
+    renderChat(true);
+  }
+}
+
+function renderChat(scroll) {
+  const log = $('chatLog');
+  log.replaceChildren(...chatView.map((msg) => el('div', `bubble ${msg.role}`, msg.text)));
+  if (chatBusy) log.append(el('div', 'bubble assistant typing', el('i'), el('i'), el('i')));
+  $('chatForm').elements.q.disabled = chatBusy;
+  if (scroll) log.lastElementChild?.scrollIntoView({ block: 'end', behavior: 'smooth' });
+}
+
+function renderAsk(m) {
+  const hasKey = Boolean(load(KEY_KEY, ''));
+  $('askSetup').hidden = hasKey;
+  $('chat').hidden = !hasKey;
+  if (!hasKey) return;
+  if (!chatView.length) {
+    chatView.push({ role: 'assistant', text: `Hi! I'm keeping an eye on ${joinNames(m.cats.map((c) => c.name))}. Ask me how they're doing, what a change might mean, or tell me what they got up to and I'll log it.` });
+  }
+  const flagged = m.cats.find((c) => c.flags.length);
+  const [a, b] = m.cats;
+  const ideas = [
+    flagged ? `What's going on with ${flagged.name}?` : 'How are the boys doing this week?',
+    a && `How can ${a.name} become a Happy Cat today?`,
+    b && `${b.name} played 15 minutes with the feather wand`,
+    'What should I watch for in male cats?',
+  ].filter(Boolean);
+  $('suggestions').replaceChildren(...ideas.map((q) => button('chip', q, () => { go('ask'); ask(q); })));
+  renderChat(false);
+}
+
 // ---------- navigation and setup ----------
 function go(tab) {
   if (location.hash !== `#${tab}`) location.hash = tab;
@@ -664,6 +1048,27 @@ function syncTab() {
 window.addEventListener('hashchange', syncTab);
 document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => go(b.dataset.tab)));
 $('refresh').addEventListener('click', loadData);
+$('fab').addEventListener('click', () => openLog(view.tab === 'trends' ? view.cat : 'all'));
+$('logCancel').addEventListener('click', () => $('logSheet').close());
+$('logForm').addEventListener('submit', (e) => { e.preventDefault(); saveDraft(); $('logSheet').close(); });
+$('aiFollow').addEventListener('click', () => go('ask'));
+$('keyForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const key = e.target.elements.key.value.trim();
+  if (!key.startsWith('sk-ant-')) { $('askMsg').textContent = 'That does not look like an Anthropic API key. It starts with sk-ant-.'; return; }
+  e.target.elements.key.value = '';
+  if (!save(KEY_KEY, key)) $('askMsg').textContent = 'This browser is not saving data, so the key will be forgotten when the page closes.';
+  render();
+});
+$('forgetKey').addEventListener('click', () => {
+  if (!confirm('Forget the API key on this device?')) return;
+  try { localStorage.removeItem(KEY_KEY); } catch { /* blocked */ }
+  delete memory[KEY_KEY];
+  chat = []; chatView = [];
+  render();
+});
+$('newChat').addEventListener('click', () => { chat = []; chatView = []; render(); });
+$('chatForm').addEventListener('submit', (e) => { e.preventDefault(); const q = e.target.elements.q.value; e.target.elements.q.value = ''; ask(q); });
 $('moreEvents').addEventListener('click', () => { view.allEvents = true; render(); });
 $('more').addEventListener('click', () => { view.shown += 100; render(); });
 let resizeTimer;
@@ -693,7 +1098,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
   const valid = (x) => x && typeof x.id === 'string' && typeof x.text === 'string' && typeof x.type === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x.date);
   $('export').addEventListener('click', () => {
     const a = el('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify(careItems(), null, 1)], { type: 'application/json' }));
+    a.href = URL.createObjectURL(new Blob([JSON.stringify({ care: careItems(), log: logItems() }, null, 1)], { type: 'application/json' }));
     a.download = `cat-care-records-${isoDay(new Date())}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
@@ -704,12 +1109,17 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
     e.target.value = '';
     if (!file) return;
     try {
-      const incoming = JSON.parse(await file.text());
-      if (!Array.isArray(incoming) || !incoming.every(valid)) throw new Error('bad file');
-      const have = new Set(careItems().map((x) => x.id));
-      const fresh = incoming.filter((x) => !have.has(x.id));
-      saveCare([...careItems(), ...fresh]);
-      $('careMsg').textContent = `Imported ${plural(fresh.length, 'new entry').replace('entrys', 'entries')}.`;
+      const parsed = JSON.parse(await file.text());
+      const incoming = Array.isArray(parsed) ? { care: parsed, log: [] } : parsed;
+      const validLog = (x) => x && typeof x.id === 'string' && KINDS[x.kind] && !Number.isNaN(Date.parse(x.t));
+      if (!Array.isArray(incoming.care) || !incoming.care.every(valid) || !Array.isArray(incoming.log || []) || !(incoming.log || []).every(validLog)) throw new Error('bad file');
+      const haveCare = new Set(careItems().map((x) => x.id));
+      const haveLog = new Set(logItems().map((x) => x.id));
+      const freshCare = incoming.care.filter((x) => !haveCare.has(x.id));
+      const freshLog = (incoming.log || []).filter((x) => !haveLog.has(x.id));
+      save(LOG_KEY, [...logItems(), ...freshLog]);
+      saveCare([...careItems(), ...freshCare]);
+      $('careMsg').textContent = `Imported ${freshCare.length + freshLog.length} new ${freshCare.length + freshLog.length === 1 ? 'entry' : 'entries'}.`;
     } catch {
       $('careMsg').textContent = 'That file is not a Cat Check-in export, so nothing was imported.';
     }

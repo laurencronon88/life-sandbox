@@ -43,11 +43,11 @@ BOOT = """
 
 import base64
 html = (here / "index.html").read_text()
-icon = base64.b64encode((here / "icon.svg").read_bytes()).decode()
+icon = base64.b64encode((here / "icon-180.png").read_bytes()).decode()
 for tag in ('<link rel="manifest" href="manifest.webmanifest">\n', '<link rel="apple-touch-icon" href="icon-180.png">\n'):
     assert tag in html
     html = html.replace(tag, "")
-html = html.replace('href="icon.svg"', f'href="data:image/svg+xml;base64,{icon}"')
+html = html.replace('href="icon-180.png" type="image/png"', f'href="data:image/png;base64,{icon}" type="image/png"')
 # Photos go in as data URIs so the single file works anywhere.
 script = (here / "app.js").read_text()
 for photo in sorted((here / "assets").glob("*.jpg")):

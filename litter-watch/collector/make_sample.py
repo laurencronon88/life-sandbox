@@ -40,7 +40,7 @@ devices = [
      "kind": "feeder", "meals_today": 2, "portions_today": 4, "eating_times_today": None,
      "food_ok": True, "desiccant_days": 18, "battery": None},
     {"id": "font0001", "name": "Fountain", "model": "Dockstream Smart Fountain", "online": True,
-     "kind": "fountain", "water_ml_today": 120, "water_level": 64, "filter_days": 9, "cleaning_days": 2},
+     "kind": "fountain", "water_ml_today": 205, "water_level": 64, "filter_days": 9, "cleaning_days": 2},
 ]
 feeding = {}
 for day in range(30, 0, -1):

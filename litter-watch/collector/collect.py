@@ -15,6 +15,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import ai_note
 import petlibro
 from attribution import assign_unknown, build_visits, iso, merge, public_id
 
@@ -113,6 +114,12 @@ def main(path: Path) -> None:
         except Exception as err:  # noqa: BLE001
             failed.append(name)
             print(f"{name} failed: {type(err).__name__}: {err}", file=sys.stderr)
+    # Claude's daily note. Optional, once a day, and never fails the run.
+    if os.environ.get("ANTHROPIC_API_KEY"):
+        try:
+            print("Claude note:", ai_note.write_note(data, now, os.environ.get("TIMEZONE") or "America/New_York"))
+        except Exception as err:  # noqa: BLE001
+            print(f"Claude note skipped: {type(err).__name__}: {err}", file=sys.stderr)
     data["updated"] = iso(now)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(data, indent=1) + "\n")
