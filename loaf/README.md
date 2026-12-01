@@ -36,9 +36,22 @@ The Care tab keeps a health record per cat, on the device only (never published,
 
 Records are added and edited in the app, or imported from a records file (`{"profiles": {...}, "records": [...]}`) with Import; importing the same file again updates entries by id. Export includes them. The Ask tab sees them, without source links; the daily note does not.
 
+## Security
+
+This repository is public, so the setup assumes anyone can read the code, the site and the Actions logs.
+
+- **No camera, microphone or video anywhere.** The app never asks for camera, microphone or location, and the collector never calls PETLIBRO's camera, video or photo functions; it only notes whether a feeder has a camera. Live video stays inside the PETLIBRO app. Nothing in Loaf opens a port on your home network: the devices talk only to their makers' clouds, and the collector reads from those clouds on a schedule.
+- **Data is only ever published encrypted.** The collector refuses to run without `DATA_PASSWORD`. Published fields are limited to counts, levels, statuses, names and weights: no serial numbers, MAC addresses or Wi-Fi names.
+- **Health records, logs and the Claude key stay on the device** and are never uploaded, except that the Ask tab sends a summary (without source links) to Anthropic when you use it.
+- **Content Security Policy.** The app may load only its own files and talk only to its own site, `raw.githubusercontent.com` (the encrypted data) and `api.anthropic.com`; it cannot load outside scripts, frames or media. The demo cannot make any network request.
+- **Links** from records open only if they are ordinary `http(s)` links. Everything shown is inserted as text, never as HTML.
+- **Public logs** print counts and field names only, and error lines are cut short with URL parameters removed. GitHub hides secret values in logs.
+- **The workflow** runs only on its schedule or by hand, never for pull requests, so other people's changes cannot reach the secrets.
+- **Accounts.** The PETLIBRO account the collector uses can see the camera in the PETLIBRO app because the feeder is shared with it, so give it a strong, unique password. Turn on two-factor sign-in for Whisker, PETLIBRO, GitHub and Anthropic wherever they offer it.
+
 ## Password
 
-Add a `DATA_PASSWORD` repository secret and the collector encrypts everything it publishes (AES-256-GCM with a key from PBKDF2-SHA256, see `collector/storage.py`). The app then opens on a lock screen and decrypts in the browser once you enter the password; "Remember on this device" keeps it unlocked there, and "Lock on this device" on the Care tab forgets it. Without the secret the data is published unencrypted and there is no lock screen, because a lock on public data would protect nothing.
+Add a `DATA_PASSWORD` repository secret and the collector encrypts everything it publishes (AES-256-GCM with a key from PBKDF2-SHA256, see `collector/storage.py`). The app then opens on a lock screen and decrypts in the browser once you enter the password; "Remember on this device" keeps it unlocked there, and "Lock on this device" on the Care tab forgets it. The collector will not publish without this secret, so the data on the public data branch is always encrypted.
 
 What the password does not cover: the app's code and the photos in `assets/` are in this public repository, so the boys' names and faces are visible to anyone who looks at the repository itself.
 
@@ -105,7 +118,7 @@ The page has a section for vet visits, vaccines, medications, notes and reminder
 1. In the repository's Settings → Secrets and variables → Actions, add the secrets `WHISKER_EMAIL` and `WHISKER_PASSWORD`.
 2. For the feeders and fountain, add `PETLIBRO_EMAIL` and `PETLIBRO_PASSWORD`. **Use a second PETLIBRO account**, not the one on your phone: PETLIBRO allows one sign-in per account, so the collector would log your phone out every 15 minutes. Create a second account with another email address, then share each device with it from the PETLIBRO app.
 3. Optional: add `ANTHROPIC_API_KEY` for Claude's daily note.
-4. Recommended: add `DATA_PASSWORD` to encrypt the published data behind a password (see Password above).
+4. Required: add `DATA_PASSWORD`. The data is only ever published encrypted (see Password above).
 5. On the Variables tab of the same page, add `TIMEZONE` (for example `America/Chicago`) so daily totals roll over at your midnight. Without it, US Eastern time is used.
 6. In the Actions tab, run "Loaf collector" once by hand and read its log. It prints one line per service, e.g. `Whisker: 1 robot(s), 2 cat(s), ...` and `PETLIBRO: 3 device(s), ...`.
 

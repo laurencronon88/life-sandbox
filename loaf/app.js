@@ -1504,14 +1504,16 @@ function ageText(birthday, now = new Date()) {
   return years ? `${plural(years, 'year')}${months ? `, ${plural(months, 'month')}` : ''} old` : `${plural(months, 'month')} old`;
 }
 
+// Only ordinary web links are ever turned into links (never javascript: or data: URLs).
+const safeUrl = (url) => { try { const u = new URL(url); return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : null; } catch { return null; } };
 function sourceList(sources) {
   if (!sources?.length) return null;
   return el('details', 'sources', el('summary', '', `Source${sources.length > 1 ? 's' : ''} (${sources.length})`),
     el('ul', '', ...sources.map((src) => {
       const li = el('li', '', src.label || 'Source', src.date ? ` · ${fmtDay(src.date)}` : '');
-      if (src.url) {
+      if (safeUrl(src.url)) {
         const a = el('a', '', 'Open');
-        a.href = src.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+        a.href = safeUrl(src.url); a.target = '_blank'; a.rel = 'noopener noreferrer';
         li.append(' · ', a);
       }
       return li;
@@ -1676,7 +1678,7 @@ function saveRecordForm() {
     results: f.results.value.trim() || null, details: f.details.value.trim() || null,
     due, historical: f.historical.checked,
   };
-  const first = { label: f.srcLabel.value.trim(), date: f.srcDate.value || null, url: f.srcUrl.value.trim() || null };
+  const first = { label: f.srcLabel.value.trim(), date: f.srcDate.value || null, url: safeUrl(f.srcUrl.value.trim()) };
   const rest = (editing?.sources || []).slice(1);
   rec.sources = first.label || first.url ? [first, ...rest] : rest;
   save(RECORD_KEY, [...records().filter((x) => x.id !== rec.id), rec]);
@@ -2055,6 +2057,7 @@ window.addEventListener('hashchange', syncTab);
 window.addEventListener('popstate', syncTab);
 document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => go(b.dataset.tab)));
 $('refresh').addEventListener('click', loadData);
+document.querySelectorAll('.close-sheet').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
 $('addRecord').addEventListener('click', () => openRecord());
 $('histOrder').addEventListener('click', () => { view.oldestFirst = !view.oldestFirst; render(); });
 $('healthImport').addEventListener('click', () => $('importFile').click());

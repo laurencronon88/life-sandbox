@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; connect-src 'self' https://raw.githubusercontent.com https://api.anthropic.com; manifest-src 'self'; media-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0a0b0d">
 <meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -214,7 +216,7 @@
           <li>Add <code>WHISKER_EMAIL</code> and <code>WHISKER_PASSWORD</code>: the login for the Whisker app (Litter-Robot).</li>
           <li>Optional: add <code>PETLIBRO_EMAIL</code> and <code>PETLIBRO_PASSWORD</code> for the feeders and fountain. Use a second PETLIBRO account with the devices shared to it, or your phone gets logged out.</li>
           <li>Optional: add <code>ANTHROPIC_API_KEY</code> for Claude's daily note.</li>
-          <li>Optional but recommended: add <code>DATA_PASSWORD</code>, a password of your choice. The boys' data is then encrypted, and the app asks for it once per device.</li>
+          <li>Add <code>DATA_PASSWORD</code>, a password of your choice (required). The boys' data is only ever published encrypted, and the app asks for this password once per device.</li>
           <li>On the <b>Variables</b> tab, add <code>TIMEZONE</code>, for example <code>America/Chicago</code>.</li>
           <li>Open <a href="https://github.com/laurencronon88/life-sandbox/actions/workflows/loaf-collect.yml" target="_blank" rel="noopener">the collector</a>, choose <b>Run workflow</b>, and wait a minute.</li>
         </ol>
@@ -254,7 +256,7 @@
       <label class="field">Ideal weight from your vet, if you know it (lb) <input name="ideal" type="number" min="3" max="30" step="0.1" inputmode="decimal" placeholder="Optional"></label>
       <p id="chonkMsg" class="sheet-msg" role="alert"></p>
       <div class="sheet-actions">
-        <button type="button" class="secondary" onclick="this.closest('dialog').close()">Cancel</button>
+        <button type="button" class="secondary close-sheet">Cancel</button>
         <button class="primary">See where he lands</button>
       </div>
     </form>
@@ -299,7 +301,7 @@
       <p id="recordMsg" class="sheet-msg" role="alert"></p>
       <div class="sheet-actions">
         <button type="button" id="recordDelete" class="secondary" hidden>Delete</button>
-        <button type="button" class="secondary" onclick="this.closest('dialog').close()">Cancel</button>
+        <button type="button" class="secondary close-sheet">Cancel</button>
         <button class="primary">Save</button>
       </div>
     </form>
@@ -321,7 +323,7 @@
         <label class="field wide">Notes <textarea name="notes" rows="2" maxlength="1000"></textarea></label>
       </div>
       <div class="sheet-actions">
-        <button type="button" class="secondary" onclick="this.closest('dialog').close()">Cancel</button>
+        <button type="button" class="secondary close-sheet">Cancel</button>
         <button class="primary">Save</button>
       </div>
     </form>

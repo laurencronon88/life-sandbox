@@ -18,9 +18,12 @@ jobs:
         id: ready
         env:
           WHISKER_EMAIL: ${{ secrets.WHISKER_EMAIL }}
+          DATA_PASSWORD: ${{ secrets.DATA_PASSWORD }}
         run: |
-          if [ -n "$WHISKER_EMAIL" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"
-          else echo "::notice::Add the WHISKER_EMAIL and WHISKER_PASSWORD secrets to start collecting (see loaf/README.md)."; fi
+          # This repository is public: never publish the cats' data unencrypted.
+          if [ -z "$WHISKER_EMAIL" ]; then echo "::notice::Add the WHISKER_EMAIL and WHISKER_PASSWORD secrets to start collecting (see loaf/README.md)."
+          elif [ -z "$DATA_PASSWORD" ]; then echo "::warning::Add the DATA_PASSWORD secret first. The data is only published encrypted."
+          else echo "ok=true" >> "$GITHUB_OUTPUT"; fi
       - uses: actions/checkout@v4
         if: steps.ready.outputs.ok == 'true'
       - uses: actions/setup-python@v5

@@ -6,6 +6,7 @@ time it is opened, so it never looks out of date.
 """
 
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -67,6 +68,10 @@ html = html.replace('<link rel="stylesheet" href="styles.css">', f"<style>\n{(he
 html = html.replace('<script src="app.js"></script>',
                     f"<script>{BOOT}</script>\n<script>\n{script}</script>")
 html = html.replace("<title>Loaf</title>", "<title>Loaf preview</title>")
+# The demo makes no network requests at all.
+html = re.sub(r'<meta http-equiv="Content-Security-Policy" content="[^"]*">',
+              '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:; connect-src \'none\'; media-src \'none\'; object-src \'none\'; frame-src \'none\'; base-uri \'none\'; form-action \'none\'">', html)
+assert "connect-src 'none'" in html
 assert "styles.css" not in html and 'src="app.js"' not in html
 Path(sys.argv[1]).write_text(html)
 print(f"Wrote {sys.argv[1]} ({len(html) // 1024} KB)")
