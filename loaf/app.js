@@ -12,7 +12,8 @@ const TABS = ['today', 'trends', 'care', 'ask', 'devices'];
 // Photos of the cats, matched by first name (case does not matter).
 const PHOTOS = { walter: 'assets/walter.jpg', wylie: 'assets/wylie.jpg' };
 const HERO_PHOTO = 'assets/walter-and-wylie.jpg';
-const photoFor = (cat) => cat.photo || (LOCAL ? null : PHOTOS[(cat.name || '').trim().split(/\s+/)[0].toLowerCase()]);
+// Photos come from profile data. Walter and Wylie's sample profiles carry theirs.
+const photoFor = (cat) => cat.photo || (typeof profiles === 'function' && profiles()[cat.name]?.photo) || (LOCAL ? null : PHOTOS[(cat.name || '').trim().split(/\s+/)[0].toLowerCase()]);
 const REPEATS = { 1: 'monthly', 3: 'every 3 months', 6: 'every 6 months', 12: 'yearly' };
 
 // ---------- helpers ----------
@@ -200,7 +201,7 @@ function renderOnboard() {
     button('mini', 'Remove', () => { if (confirm(`Remove ${c.name} and keep nothing logged for them?`)) { save(CATS_KEY, localCats().filter((x) => x.id !== c.id)); renderOnboard(); } }))));
   $('obDone').disabled = !cats.length && !$('obForm').elements.name.value.trim();
   $('obDone').textContent = cats.length ? (data ? 'Done' : 'Start') : 'Add a cat to start';
-  $('obTitle').textContent = data ? 'Your cats' : 'Welcome to Loaf';
+  $('obTitle').textContent = data ? 'Your cats' : 'Better days for cats.';
 }
 function addOnboardCat() {
   const f = $('obForm').elements;
@@ -287,7 +288,7 @@ function scoreAt(cat, end, water) {
   return { score: Math.round((100 * used.reduce((s, k) => s + weights[k] * parts[k], 0)) / total), parts };
 }
 const zone = (score) => (score == null ? 'none' : score >= 67 ? 'green' : score >= 34 ? 'yellow' : 'red');
-const ZONE_WORD = { green: 'Thriving', yellow: 'Fair', red: 'Low', none: 'Not enough data' };
+const ZONE_WORD = { green: 'On track', yellow: 'Some changes', red: 'Worth a look', none: 'Not enough data' };
 
 // ---------- icons, drawn for this app ----------
 // Each glyph is a list of [element, attributes] on a 24x24 grid, stroked in the current colour.
@@ -340,7 +341,7 @@ function boop(cat, box) {
   box.classList.add('booped');
   for (let i = 0; i < 6; i++) {
     const heart = el('i', 'heart', icon('heart', 'heart-glyph'));
-    heart.style.color = ['#22e06b', '#f3d9b1', '#ff8fb1', '#ffd23f'][i % 4];
+    heart.style.color = ['#7B58B8', '#FF815E', '#D0B6F2', '#302338'][i % 4];
     heart.style.left = `${25 + Math.random() * 50}%`;
     heart.style.animationDelay = `${i * 0.07}s`;
     heart.style.setProperty('--drift', `${Math.round((Math.random() - 0.5) * 70)}px`);
@@ -428,6 +429,8 @@ const KINDS = {
   treat: { label: 'Treat', group: 'treat', amount: 'count', quick: [1, 2, 3] },
   vomit: { label: 'Hairball or vomit', group: 'health' },
   noeat: { label: "Didn't eat", group: 'health' },
+  rest: { label: 'Rest', group: 'calm' },
+  comfort: { label: 'Comfort', group: 'calm' },
   weigh: { label: 'Weigh-in', group: 'check', amount: 'lb' },
   litter: { label: 'Litter check', group: 'check' },
   note: { label: 'Note', group: 'note' },
@@ -446,6 +449,8 @@ function logText(e, who) {
     case 'treat': return `${who} had ${plural(e.count || 1, 'treat')}`;
     case 'vomit': return `${who}: hairball or vomit`;
     case 'noeat': return `${who} didn't eat`;
+    case 'rest': return `${who} settled for a good rest`;
+    case 'comfort': return `${who}: comfort${e.note ? '' : ', a cosy spot'}`;
     case 'weigh': return `${who} weighed ${e.weightLb != null ? `${e.weightLb} lb` : 'in'}`;
     case 'litter': return `Litter check for ${who}: looked normal`;
     default: return `${who}: note`;
@@ -469,18 +474,18 @@ function dayGoals(cat, date, score) {
 const PROGRESS_KEY = 'litter-watch-progress'; // { [cat name]: { happy: [days], milestones: { id: day } } }
 const LEVELS = [[0, 'Kitten'], [100, 'Tabby'], [250, 'House Panther'], [500, 'Couch Lion'], [900, 'Purr Royalty'], [1500, 'Legendary Loaf']];
 const MILESTONES = [
-  { id: 'first-purr', icon: 'paw', color: '#f3d9b1', name: 'First Purr', how: 'Log anything' },
-  { id: 'happy-cat', icon: 'catface', color: '#22e06b', name: 'Happy Cat', how: 'Hit all three goals in one day' },
-  { id: 'on-a-roll', icon: 'flame', color: '#ff9b3f', name: 'On a Roll', how: '3 Happy Cat days in a row' },
-  { id: 'happy-week', icon: 'crown', color: '#ffd23f', name: 'Happy Week', how: '7 Happy Cat days in a row' },
-  { id: 'zoomies', icon: 'yarn', color: '#ff7a45', name: 'Zoomies Certified', how: '60 minutes of play in a week' },
-  { id: 'snuggle-bug', icon: 'heart', color: '#ff8fb1', name: 'Snuggle Bug', how: 'Cuddles on 5 days of a week' },
-  { id: 'spa-day', icon: 'comb', color: '#a98bff', name: 'Spa Day Regular', how: 'Brushed 3 times in a week' },
-  { id: 'best-buds', icon: 'rings', color: '#36d1c4', name: 'Best Buds', how: 'Every cat is a Happy Cat on the same day' },
-  { id: 'steady-paws', icon: 'scale', color: '#c6e23f', name: 'Steady Paws', how: 'Weight steady for a month', fromData: true },
-  { id: 'hydration-hero', icon: 'drop', color: '#4aa8ff', name: 'Hydration Hero', how: 'A week of normal water drinking', fromData: true },
-  { id: 'century-club', icon: 'trophy', color: '#ffd23f', name: 'Century Club', how: '100 litter box visits on record', fromData: true },
-  { id: 'birthday-boy', icon: 'cake', color: '#ff8fb1', name: 'Birthday', how: 'Open the app on the birthday (add it in Care)' },
+  { id: 'first-purr', icon: 'paw', color: '#9C7A45', name: 'First Purr', how: 'Log anything' },
+  { id: 'happy-cat', icon: 'catface', color: '#7B58B8', name: 'Happy Cat', how: 'Hit all three goals in one day' },
+  { id: 'on-a-roll', icon: 'flame', color: '#E8673F', name: 'On a Roll', how: '3 Happy Cat days in a row' },
+  { id: 'happy-week', icon: 'crown', color: '#B9431F', name: 'Happy Week', how: '7 Happy Cat days in a row' },
+  { id: 'zoomies', icon: 'yarn', color: '#E8673F', name: 'Zoomies Certified', how: '60 minutes of play in a week' },
+  { id: 'snuggle-bug', icon: 'heart', color: '#7B58B8', name: 'Snuggle Bug', how: 'Cuddles on 5 days of a week' },
+  { id: 'spa-day', icon: 'comb', color: '#7B58B8', name: 'Spa Day Regular', how: 'Brushed 3 times in a week' },
+  { id: 'best-buds', icon: 'rings', color: '#302338', name: 'Best Buds', how: 'Every cat is a Happy Cat on the same day' },
+  { id: 'steady-paws', icon: 'scale', color: '#7B58B8', name: 'Steady Paws', how: 'Weight steady for a month', fromData: true },
+  { id: 'hydration-hero', icon: 'drop', color: '#5E74A6', name: 'Hydration Hero', how: 'A week of normal water drinking', fromData: true },
+  { id: 'century-club', icon: 'trophy', color: '#9C7A45', name: 'Century Club', how: '100 litter box visits on record', fromData: true },
+  { id: 'birthday-boy', icon: 'cake', color: '#E8673F', name: 'Birthday', how: 'Open the app on the birthday (add it in Care)' },
 ];
 const levelFor = (points) => {
   let i = 0;
@@ -529,7 +534,7 @@ function updateProgress(m) {
     if (cat.goals.happy && !sample && !mine.happy.includes(today)) {
       mine.happy.push(today);
       changed = true;
-      if (!firstRun) celebrations.push({ icon: 'catface', color: '#22e06b', title: `${cat.name} is a Happy Cat today!`, text: 'Play, snuggles and feeling good. Purrfect.' });
+      if (!firstRun) celebrations.push({ icon: 'catface', color: '#7B58B8', title: `${cat.name} is a Happy Cat today!`, text: 'Play, connection and a steady routine today.' });
     }
     const checks = milestoneChecks(cat, m);
     for (const ms of MILESTONES) {
@@ -564,7 +569,7 @@ function showCelebration() {
     if (i % 3 === 2) p.append(icon('paw', 'confetti-paw'));
     p.style.left = `${5 + Math.random() * 90}%`;
     p.style.animationDelay = `${Math.random() * 0.5}s`;
-    p.style.color = ['#22e06b', '#f3d9b1', '#ffd23f', '#ff8fb1', '#4aa8ff'][i % 5];
+    p.style.color = ['#D0B6F2', '#FF815E', '#302338', '#7B58B8', '#F1C9B8'][i % 5];
     return p;
   });
   const art = c.cat ? c.cat : medal(c.icon, true, c.color);
@@ -582,13 +587,13 @@ function showCelebration() {
 // each BCS point above 5 is roughly 10% over ideal weight.
 const CHONK_KEY = 'litter-watch-chonk'; // { [cat name]: { bcs, date, weight, ideal, vet } }
 const CHONK_TIERS = [
-  { id: 'noodle', max: 3.5, male: 'Smol Noodle', female: 'Smol Noodle', color: '#4aa8ff', bcs: 'BCS 1–3', note: 'under ideal' },
-  { id: 'fine', max: 5.5, male: 'A Fine Boi', female: 'A Fine Girl', other: 'A Fine Cat', color: '#22e06b', bcs: 'BCS 4–5', note: 'ideal' },
-  { id: 'chomnk', max: 6.5, male: 'He Chomnk', female: 'She Chomnk', other: 'They Chomnk', color: '#c6e23f', bcs: 'BCS 6', note: 'a little extra' },
-  { id: 'heckin', max: 7.5, male: "A Heckin' Chonker", female: "A Heckin' Chonker", color: '#ffd23f', bcs: 'BCS 7', note: 'about 20% over' },
-  { id: 'hefty', max: 8.5, male: 'Hefty Chonk', female: 'Hefty Chonk', color: '#ff9b3f', bcs: 'BCS 8', note: 'about 30% over' },
-  { id: 'mega', max: 9.5, male: 'Mega Chonker', female: 'Mega Chonker', color: '#ff5a4d', bcs: 'BCS 9', note: 'about 40% over' },
-  { id: 'lawd', max: Infinity, male: "Oh Lawd He Comin'", female: "Oh Lawd She Comin'", other: "Oh Lawd They Comin'", color: '#d42a3c', bcs: 'BCS 9+', note: '50% or more over' },
+  { id: 'noodle', max: 3.5, male: 'Smol Noodle', female: 'Smol Noodle', color: '#8F88B8', bcs: 'BCS 1–3', note: 'under ideal' },
+  { id: 'fine', max: 5.5, male: 'A Fine Boi', female: 'A Fine Girl', other: 'A Fine Cat', color: '#7B58B8', bcs: 'BCS 4–5', note: 'ideal' },
+  { id: 'chomnk', max: 6.5, male: 'He Chomnk', female: 'She Chomnk', other: 'They Chomnk', color: '#C79A5B', bcs: 'BCS 6', note: 'a little extra' },
+  { id: 'heckin', max: 7.5, male: "A Heckin' Chonker", female: "A Heckin' Chonker", color: '#F0A06F', bcs: 'BCS 7', note: 'about 20% over' },
+  { id: 'hefty', max: 8.5, male: 'Hefty Chonk', female: 'Hefty Chonk', color: '#FF815E', bcs: 'BCS 8', note: 'about 30% over' },
+  { id: 'mega', max: 9.5, male: 'Mega Chonker', female: 'Mega Chonker', color: '#D9573A', bcs: 'BCS 9', note: 'about 40% over' },
+  { id: 'lawd', max: Infinity, male: "Oh Lawd He Comin'", female: "Oh Lawd She Comin'", other: "Oh Lawd They Comin'", color: '#A8381C', bcs: 'BCS 9+', note: '50% or more over' },
 ];
 const CHONK_QUESTIONS = [
   { name: 'ribs', q: 'Run your hands along his sides. His ribs…', options: [[3, 'Stick out, or feel very bony'], [5, 'Easy to feel under a light layer'], [7, 'Hard to feel under padding'], [9, "Can't feel them at all"]] },
@@ -833,6 +838,75 @@ function render() {
 
 const joinNames = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}`);
 
+// What the data can't see right now, said plainly.
+function gapsFor(m) {
+  if (LOCAL || data.demo || data.note) return '';
+  const gaps = [];
+  const late = Object.entries(data.sources || {}).filter(([, at]) => (m.now - new Date(at)) / 60000 > STALE_MINUTES).map(([k]) => (k === 'whisker' ? 'Litter-Robot' : 'feeders and fountain'));
+  if (late.length) gaps.push(`No fresh data from the ${late.join(' or ')}.`);
+  if (!data.feeding) gaps.push('Meals and water are not connected, so they are not part of these reads.');
+  return gaps.join(' ');
+}
+
+// Each cat's daily read: what was observed, where it came from, and anything worth a look.
+function dailyRead(cat, m) {
+  const today = isoDay(m.now);
+  const lines = [];
+  let source;
+  if (cat.manual) {
+    const logged = cat.logs.filter((e) => isoDay(e.when) === today);
+    const play = logged.filter((e) => e.kind === 'play').reduce((t, e) => t + (e.minutes || 0), 0);
+    const bits = [play ? `${play} minutes of play` : null, logged.some((e) => KINDS[e.kind]?.group === 'bond') ? 'some one-on-one time' : null,
+      logged.some((e) => e.kind === 'litter') ? 'a litter check' : null, logged.some((e) => KINDS[e.kind]?.group === 'calm') ? 'rest' : null].filter(Boolean);
+    lines.push(bits.length ? `You logged ${joinNames(bits).replace(' & ', ' and ')} today.` : 'Nothing logged yet today.');
+    if (cat.weighs?.[0]) lines.push(`Last weigh-in ${cat.weighs[0].weightLb} lb, ${dayName(cat.weighs[0].when).toLowerCase()}.`);
+    source = 'From your log';
+  } else {
+    if (!cat.visits.length) lines.push('No litter box visits on record yet.');
+    else if (cat.last && m.now - cat.last.when > DAY) lines.push(`No litter box visit recorded since ${dayName(cat.last.when).toLowerCase()} at ${timeFmt.format(cat.last.when)}.`);
+    else {
+      const usual = cat.perDay;
+      const n = cat.today;
+      const pace = usual * Math.min(1, (m.now - new Date(today + 'T00:00:00')) / DAY + 0.15);
+      // Say what was observed; only call it unusual when it clearly is.
+      lines.push(n >= Math.max(usual * 2, usual + 3) ? `More litter box visits than usual today: ${n}, usually about ${usual.toFixed(1)} a day.`
+        : n === 0 && pace >= 2 ? `No litter box visits yet today; usually about ${usual.toFixed(1)} a day.`
+          : `${plural(n, 'litter box visit')} so far today, usually about ${usual.toFixed(1)} a day.`);
+    }
+    if (cat.weightNow && cat.weightThisWeek) {
+      const pct = cat.weightChange == null ? null : cat.weightChange * 100;
+      lines.push(pct != null && Math.abs(pct) >= 2 ? `Weight ${pct < 0 ? 'down' : 'up'} ${Math.abs(pct).toFixed(0)}% over about a month, ${cat.weightNow.toFixed(1)} lb this week.` : `Weight steady at ${cat.weightNow.toFixed(1)} lb.`);
+    }
+    const guesses = cat.visits.filter((v) => v.guess && m.now - v.when < DAY).length;
+    source = `From the Litter-Robot${guesses ? `. ${plural(guesses, 'visit')} today matched by weight alone` : ''}`;
+  }
+  const latestLog = cat.logs.find((e) => e.note && m.now - e.when < 3 * DAY);
+  return { lines, source, watch: cat.flags[0]?.text || null, noted: latestLog ? latestLog.note : null };
+}
+
+// One small, attainable next step, with an easy way to record how it went.
+function nextStep(m) {
+  const today = isoDay(m.now);
+  for (const cat of m.cats) {
+    const due = clinicDue(cat);
+    if (due && due.open && due.items.some((d) => d.date < today)) {
+      return { cat, title: `Book ${cat.name}'s overdue checkup`, text: `${due.reminder.clinic ? due.reminder.clinic.replace(/ Animal Hospital$/, '') : 'The clinic'} listed it as due. Add the visit in Care once it's done.`, action: 'Open Care →', go: () => { view.cat = cat.id; go('care'); } };
+    }
+  }
+  for (const cat of m.cats) {
+    const g = cat.goals || {};
+    const noted = dailyRead(cat, m).noted;
+    if ((g.play || 0) < PLAY_GOAL) {
+      return { cat, title: `Try a short wand session with ${cat.name}`, text: noted ? `You noted: "${noted}".` : 'Five to ten minutes before a meal suits most cats.', action: 'Log how it went →', kind: 'play' };
+    }
+    if (!g.bond) return { cat, title: `Some quiet one-on-one time with ${cat.name}`, text: 'A lap session or a gentle brush both count.', action: 'Log how it went →', kind: 'cuddle' };
+    if (cat.manual && !g.well) return { cat, title: `A quick look at ${cat.name}'s litter box`, text: 'Normal amount, shape and colour is what you are looking for.', action: 'Log it →', kind: 'litter' };
+    if (cat.manual && !(cat.weighs || []).some((e) => m.now - e.when < 14 * DAY)) return { cat, title: `Weigh ${cat.name} this week`, text: 'Weigh yourself holding them, then subtract your own weight.', action: 'Log a weigh-in →', kind: 'weigh' };
+  }
+  const cat = m.cats[0];
+  return cat ? { cat, title: 'Room for rest', text: "Today's goals are done. A warm, quiet spot is a good next thing.", action: 'Log rest →', kind: 'rest' } : null;
+}
+
 function storyFor(m, names) {
   const today = m.cats.flatMap((c) => milestones(c, m.now)).filter((x) => x.days === 0).map((x) => `${x.text} today!`);
   const since = m.now - DAY;
@@ -862,10 +936,8 @@ function renderHeader(m) {
   $('greeting').textContent = h < 5 ? 'Late night check-in' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
   const flaggedCats = new Set(m.flags.map((f) => f.cat));
   const n = m.flags.length;
-  $('headline').textContent = !n ? `${names} ${m.cats.length === 1 ? 'is' : 'are'} doing well`
-    : flaggedCats.size === 1 && [...flaggedCats][0] ? `${[...flaggedCats][0].name} could use a little attention`
-      : `${plural(n, 'thing')} to check on`;
-  $('story').textContent = storyFor(m, names);
+  $('headline').textContent = m.cats.length === 1 ? `How is ${m.cats[0].name} doing?` : `How are ${crew(m.cats).the} doing?`;
+  $('story').textContent = gapsFor(m);
   const hero = $('hero');
   const heroPhoto = LOCAL ? m.cats.map(photoFor).find(Boolean) : HERO_PHOTO;
   hero.classList.toggle('nophoto', !heroPhoto);
@@ -903,13 +975,14 @@ function catCard(cat, m) {
       el('div', 'who',
         el('span', 'catname', cat.name),
         cat.breed || cat.environment ? el('span', 'breed', [cat.breed, cat.environment].filter(Boolean).join(' · ')) : null,
-        el('span', 'score', el('b', 'scorenum', w.score == null ? '–' : `${w.score}%`), el('span', '', cat.manual ? 'Today' : 'Wellness')),
+        el('span', 'score', el('b', 'scorenum', w.score == null ? '–' : `${w.score}%`), el('span', '', cat.manual ? 'Today' : 'Routine')),
         el('span', `zoneword ${z}`, cat.manual ? MANUAL_WORD(w.score) : ZONE_WORD[z]),
         notes.length ? el('span', 'milestone', notes.join(' · ')) : null)),
     cat.manual ? null : el('div', 'meters',
       meter('Litter routine', w.parts.litter, `${cat.last24} vs ${cat.perDay.toFixed(1)} usual`),
       meter('Weight', w.parts.weight, cat.weightNow ? `${cat.weightNow.toFixed(1)} lb · ${trendWord(cat)}` : 'no weigh-ins yet'),
-      meter('Hydration', w.parts.hydration, m.water ? 'shared fountain' : 'no fountain data')),
+      meter('Hydration', w.parts.hydration, m.water ? 'shared fountain' : 'no fountain data'),
+      el('p', 'provenance', `From the Litter-Robot${m.water ? ' and the shared fountain' : ''}${cat.visits.some((v) => v.guess && m.now - v.when < 7 * DAY) ? '. Some visits this week were matched to him by weight alone' : ''}.`.replace(' to him ', ` to ${P(cat).him} `))),
     cat.manual
       ? stats([
         ['Logged today', cat.logs.filter((e) => isoDay(e.when) === isoDay(m.now)).length, 'entries'],
@@ -948,14 +1021,14 @@ function catCard(cat, m) {
       el('span', 'happy-title', g.happy ? `${cat.name} is a Happy Cat today` : 'Happy Cat goals'),
       cat.streak ? el('span', 'streak', `${plural(cat.streak, 'day')} streak`) : el('span', 'streak dim', `${cat.happyWeek}/7 this week`)),
     el('div', 'goals',
-      goal('Zoomies', g.play >= PLAY_GOAL, `${Math.min(g.play, PLAY_GOAL)}/${PLAY_GOAL} min play`),
-      goal('Snuggles', g.bond, g.bond ? 'done' : 'cuddle or brush'),
-      cat.manual ? goal('Litter check', g.well, g.well ? 'looked normal' : 'quick look') : goal('Feeling good', g.well, cat.wellness.score == null ? 'wellness –' : `wellness ${cat.wellness.score}%`)),
+      goal('Play', g.play >= PLAY_GOAL, `${Math.min(g.play, PLAY_GOAL)}/${PLAY_GOAL} min`),
+      goal('Connection', g.bond, g.bond ? 'done' : 'cuddle or brush'),
+      cat.manual ? goal('Litter check', g.well, g.well ? 'looked normal' : 'quick look') : goal('Routine', g.well, cat.wellness.score == null ? 'not enough data' : `on track: ${cat.wellness.score}%`)),
     cat.treatsToday ? el('p', 'treatnote', `${plural(cat.treatsToday, 'treat')} today${cat.treatsToday > 5 ? `. That is plenty: treats should stay under about a tenth of ${P(cat).his} food` : ''}`) : null,
     el('div', 'quicklog',
       (() => { const b = button('mini play-btn', '', () => openPlay(cat.id)); b.append(icon('play'), 'Play mode'); return b; })(),
-      button('mini', '+ Zoomies', () => openLog(cat.id, 'play')),
-      button('mini', '+ Snuggles', () => openLog(cat.id, 'cuddle')),
+      button('mini', '+ Play', () => openLog(cat.id, 'play')),
+      button('mini', '+ Cuddles', () => openLog(cat.id, 'cuddle')),
       button('mini', '+ Treat', () => openLog(cat.id, 'treat')),
       cat.manual ? button('mini', '+ Litter check', () => openLog(cat.id, 'litter')) : null,
       cat.manual ? button('mini', '+ Weigh-in', () => openLog(cat.id, 'weigh')) : null,
@@ -989,6 +1062,20 @@ function tile(label, value, sub, warn) {
 }
 
 function renderToday(m) {
+  $('reads').replaceChildren(...m.cats.map((cat) => {
+    const r = dailyRead(cat, m);
+    return el('article', 'read', avatar(cat, 'sm'), el('div', '', el('b', '', cat.name), ...r.lines.map((t) => el('p', '', t)),
+      r.watch ? el('span', 'watch', 'Worth a look') : null, r.watch ? el('p', '', r.watch + '.') : null,
+      el('p', 'source', r.source + '.')));
+  }), ...(data.feeding && m.water ? [el('article', 'read household', el('div', '', el('b', '', 'Household'),
+    el('p', '', `${plural(new Set((data.feeding.meals || []).filter((x) => isoDay(new Date(x.t)) === isoDay(m.now)).map((x) => x.t.slice(0, 16))).size, 'meal')} served and ${m.water.todayMl} ml of water so far today${m.water.usual ? `, against a usual ${m.water.usual} ml a day` : ''}.`),
+    el('p', 'source', "From the feeders and fountain. They can't tell which cat ate or drank.")))] : []));
+  const step = nextStep(m);
+  $('nextStep').hidden = !step;
+  if (step) {
+    const act = button('link', step.action, step.go || (() => openLog(step.cat.id, step.kind)));
+    $('nextStep').replaceChildren(el('b', '', step.title), el('p', '', step.text), act);
+  }
   const note = data.ai;
   $('aiNote').hidden = !note?.text;
   if (note?.text) {
@@ -1162,7 +1249,7 @@ function renderTrends(m) {
         el('small', '', on ? `Unlocked ${dayName(fromDay(on)).replace(/^(Today|Yesterday)$/, (w) => w.toLowerCase())}` : ms.how));
     }));
     renderChonk(cat);
-    $('scoreTitle').textContent = cat.manual ? `${cat.name}'s Happy Cat days` : `${cat.name}'s wellness`;
+    $('scoreTitle').textContent = cat.manual ? `${cat.name}'s Happy Cat days` : `${cat.name}'s routine`;
     const scored = cat.history.filter((h) => h.score != null);
     $('scoreSummary').textContent = cat.manual
       ? `How much of each day's goals were met: ${PLAY_GOAL} minutes of play, snuggles, and a litter check. ${cat.happyWeek} Happy Cat ${cat.happyWeek === 1 ? 'day' : 'days'} this week.`
@@ -1550,16 +1637,16 @@ function closePlay(logIt) {
 const PROFILE_KEY = 'litter-watch-profiles';
 const RECORD_KEY = 'litter-watch-records';
 const RECORD_KINDS = {
-  visit: { label: 'Vet visit', color: '#22e06b', care: true },
-  procedure: { label: 'Procedure', color: '#36d1c4', care: true },
-  vaccine: { label: 'Vaccine', color: '#4aa8ff', care: true },
-  test: { label: 'Test', color: '#a98bff', care: true },
-  result: { label: 'Test result', color: '#c8b6ff' },
-  symptom: { label: 'Symptom', color: '#ffd23f' },
-  scheduled: { label: 'Appointment', color: '#f3d9b1' },
-  reminder: { label: 'Clinic reminder', color: '#ff9b3f' },
-  adoption: { label: 'Adoption', color: '#ff8fb1' },
-  note: { label: 'Note', color: '#a69f90' },
+  visit: { label: 'Vet visit', color: '#D0B6F2', care: true },
+  procedure: { label: 'Procedure', color: '#B79BE6', care: true },
+  vaccine: { label: 'Vaccine', color: '#9FB3DD', care: true },
+  test: { label: 'Test', color: '#C9B8E8', care: true },
+  result: { label: 'Test result', color: '#C9B8E8' },
+  symptom: { label: 'Symptom', color: '#FF815E' },
+  scheduled: { label: 'Appointment', color: '#E6D3AE' },
+  reminder: { label: 'Clinic reminder', color: '#F6B79F' },
+  adoption: { label: 'Adoption', color: '#E8C6F0' },
+  note: { label: 'Note', color: '#D8CFC2' },
 };
 const CERTAINTY = {
   documented: 'Documented',
@@ -2091,6 +2178,7 @@ How to answer:
 - When the owner says something happened ("Wylie played 20 minutes", "gave them treats"), log it with log_activity and say what you logged. Set reminders with add_reminder when asked or when they agree to one. Do not log things they did not tell you about.
 - If the data is marked as sample data, say that the numbers are samples until their devices are connected.
 - Health records come from the owner's paperwork. Respect their certainty: say "exact date unknown", "unverified" or "owner report" where the record does, never fill in missing dates, results or diagnoses, and name the source when it matters. Clinic due dates belong to the reminder they came from.
+- Lead with each cat's day and one small, attainable next step. Say what you know and what is uncertain, and where it comes from (devices, the owner's log, records). Device numbers describe routines, not mood. Keep jokes for good days.
 - Do not use emoji.`,
     },
     { type: 'text', text: `Current data:\n${JSON.stringify(snapshot(m))}` },
