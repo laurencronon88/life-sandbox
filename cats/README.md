@@ -50,6 +50,10 @@ Logs, reminders and the API key live in each browser's storage, so they don't sy
 
 The app icon (`icon.svg`, with `icon-512.png` and `icon-180.png` for phones) is an abstract mark: two rings with cat ears, one for each boy. `assets/walter-and-wylie.jpg` is the photo at the top of Today, and `assets/walter.jpg` and `assets/wylie.jpg` are the faces inside the rings. `PHOTOS` at the top of `app.js` matches photos to cats by first name. Birthdays and gotcha days come from the Whisker pet profiles when they are filled in.
 
+## Chonk Chart
+
+On Trends, each cat has a Chonk Chart: Smol Noodle, A Fine Boi, He Chomnk, A Heckin' Chonker, Hefty Chonk, Mega Chonker and Oh Lawd He Comin', with silhouettes drawn for this app. It sits on top of the 1–9 body condition score (BCS) vets use, where 4–5 is ideal. A 30-second chonk check (ribs, waist, belly) sets the score and, with this week's Litter-Robot weight, an ideal weight, or you can enter the ideal weight your vet gave. After that the weigh-ins move him along the chart, at about one BCS point per 10% over or under ideal. The current tier shows as a chip on his card; under ideal shows up under Worth a look. It is kept per device.
+
 ## Wellness score
 
 Each cat gets a 0–100 score each day, coloured green (67 and up), yellow (34–66) or red (below 34):

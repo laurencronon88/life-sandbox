@@ -370,3 +370,27 @@ body { background: radial-gradient(1200px 600px at 85% -10%, rgb(34 224 107 / 9%
 @keyframes wiggle { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-12deg); } 75% { transform: rotate(12deg); } }
 @keyframes fall { to { transform: translateY(110vh) rotate(260deg); } }
 @media (prefers-reduced-motion: reduce) { .celebrate-card, .celebrate-icon, .confetti { animation: none; } .confetti { display: none; } }
+
+/* ---------- Chonk Chart ---------- */
+.chonk-rows { display: grid; gap: 6px; }
+.chonk-row { display: flex; align-items: center; gap: 12px; padding: 6px 12px 6px 8px; border-radius: 14px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--tier) 22%, transparent), color-mix(in srgb, var(--tier) 6%, transparent));
+  border-left: 5px solid var(--tier); color: var(--tier); }
+.chonk-row .chonk-cat { width: 64px; height: auto; flex: none; }
+.chonk-name { flex: 1; display: grid; color: var(--ink); min-width: 0; }
+.chonk-name b { font-size: 14px; font-weight: 800; letter-spacing: 0.02em; text-transform: uppercase; color: var(--tier); }
+.chonk-name small { font-size: 11.5px; color: var(--muted); }
+.chonk-row.here { box-shadow: inset 0 0 0 2px var(--tier); background: linear-gradient(90deg, color-mix(in srgb, var(--tier) 34%, transparent), color-mix(in srgb, var(--tier) 10%, transparent)); }
+.chonk-here { display: grid; justify-items: center; gap: 1px; flex: none; }
+.chonk-here small { font-size: 10px; font-weight: 700; color: var(--ink); }
+#chonkSummary b { color: var(--ink); }
+.chonkchip { display: inline-flex; align-items: center; gap: 6px; justify-self: start; margin-top: 6px; padding: 3px 10px 3px 6px; border-radius: 999px; cursor: pointer;
+  border: 1px solid color-mix(in srgb, var(--tier) 60%, transparent); background: color-mix(in srgb, var(--tier) 14%, transparent); color: var(--tier); font-size: 12px; font-weight: 800; }
+.chonkchip .chonk-cat { width: 28px; height: auto; }
+.chonk-q { border: 0; padding: 0; margin: 0 0 14px; display: flex; flex-wrap: wrap; gap: 8px; }
+.chonk-q legend { font-weight: 700; margin-bottom: 8px; font-size: 15px; }
+.chip.radio { position: relative; }
+.chip.radio input { position: absolute; opacity: 0; pointer-events: none; }
+.chip.radio:has(input:checked) { border-color: var(--green); background: rgb(34 224 107 / 14%); box-shadow: inset 0 0 0 1px var(--green); }
+.chip.radio:has(input:focus-visible) { outline: 2px solid var(--green); outline-offset: 2px; }
+.sheet { max-height: 92vh; overflow-y: auto; }
