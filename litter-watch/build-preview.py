@@ -1,0 +1,50 @@
+"""Build one self-contained preview page with made-up data.
+
+Usage: python3 build-preview.py output.html
+The page needs no server or logins, and its dates are shifted to "now" each
+time it is opened, so it never looks out of date.
+"""
+
+import json
+import sys
+from pathlib import Path
+
+here = Path(__file__).parent
+sample = json.dumps(json.loads((here / "data/sample.json").read_text()), separators=(",", ":"))
+
+BOOT = """
+(() => {
+  const d = %s;
+  const shift = Date.now() - new Date(d.updated).getTime();
+  const move = (t) => new Date(new Date(t).getTime() + shift).toISOString();
+  const day = (x) => `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+  d.updated = move(d.updated);
+  for (const k in d.sources) d.sources[k] = move(d.sources[k]);
+  for (const v of d.visits) v.t = move(v.t);
+  for (const m of d.feeding.meals) m.t = move(m.t);
+  const rows = Object.values(d.feeding.daily);
+  d.feeding.daily = Object.fromEntries(rows.map((row, i) => [day(new Date(Date.now() - (rows.length - 1 - i) * 864e5)), row]));
+  d.note = 'Preview with made-up cats and data. Nothing here comes from real devices.';
+  window.LITTER_WATCH_PREVIEW = d;
+  try {
+    if (!localStorage.getItem('litter-watch-care')) {
+      const at = (n) => day(new Date(Date.now() + n * 864e5));
+      localStorage.setItem('litter-watch-care', JSON.stringify([
+        { id: 'p1', type: 'reminder', cat: 'all', text: 'Flea and tick treatment', date: at(3), repeat: 1 },
+        { id: 'p2', type: 'reminder', cat: d.cats[1].id, text: 'Annual checkup', date: at(40), repeat: 12 },
+        { id: 'p3', type: 'Vaccine', cat: d.cats[0].id, text: 'Rabies booster', date: at(-95) },
+        { id: 'p4', type: 'Vet visit', cat: d.cats[0].id, text: 'Dental cleaning, no extractions', date: at(-210) },
+      ]));
+    }
+  } catch { /* storage unavailable: the section just starts empty */ }
+})();
+""" % sample.replace("</", "<\\/")
+
+html = (here / "index.html").read_text()
+html = html.replace('<link rel="stylesheet" href="styles.css">', f"<style>\n{(here / 'styles.css').read_text()}</style>")
+html = html.replace('<script src="app.js"></script>',
+                    f"<script>{BOOT}</script>\n<script>\n{(here / 'app.js').read_text()}</script>")
+html = html.replace("<title>Litter Watch</title>", "<title>Litter Watch preview</title>")
+assert "styles.css" not in html and 'src="app.js"' not in html
+Path(sys.argv[1]).write_text(html)
+print(f"Wrote {sys.argv[1]} ({len(html) // 1024} KB)")

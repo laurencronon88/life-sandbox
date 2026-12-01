@@ -38,6 +38,10 @@ function ago(date) {
 }
 
 async function load() {
+  if (window.LITTER_WATCH_PREVIEW) {  // single-file preview with built-in sample data
+    data = window.LITTER_WATCH_PREVIEW;
+    return render();
+  }
   const custom = new URLSearchParams(location.search).get('data');
   for (const [url, demo] of [[custom || LIVE_URL, false], [SAMPLE_URL, true]]) {
     try {
@@ -69,8 +73,8 @@ function render() {
   const late = Object.entries(data.sources || { whisker: data.updated })
     .filter(([, at]) => (now - new Date(at)) / 60000 > STALE_MINUTES)
     .map(([key, at]) => `${names[key] || key} (last update ${dayFmt.format(new Date(at))}, ${timeFmt.format(new Date(at))})`);
-  banner.hidden = !(data.demo || late.length);
-  banner.textContent = data.demo
+  banner.hidden = !(data.note || data.demo || late.length);
+  banner.textContent = data.note ? data.note : data.demo
     ? 'Sample data. Your own cats appear here once the collector has run with your logins (see the README).'
     : `Out of date: ${late.join('; ')}.`;
 
