@@ -4,7 +4,7 @@
 #   data-branch.sh open <remote-url> <dir>   fetch the current data, if any
 #   data-branch.sh save <remote-url> <dir>   publish the updated data
 set -euo pipefail
-BRANCH=cats-data
+BRANCH=loaf-data
 
 case "$1" in
   open)
@@ -15,7 +15,7 @@ case "$1" in
     rm -rf .git
     git init --quiet --initial-branch "$BRANCH"
     git add visits.json
-    git -c user.name="cat-check-in" -c user.email="cat-check-in@users.noreply.github.com" \
+    git -c user.name="loaf" -c user.email="loaf@users.noreply.github.com" \
       commit --quiet -m "Latest data"
     git push --quiet --force "$2" "$BRANCH"
     echo "Published."

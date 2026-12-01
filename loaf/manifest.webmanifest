@@ -1,6 +1,6 @@
 {
-  "name": "Cat Check-in",
-  "short_name": "Cats",
+  "name": "Loaf",
+  "short_name": "Loaf",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
