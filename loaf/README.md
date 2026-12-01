@@ -13,6 +13,8 @@ On a phone, open the page and choose Add to Home Screen (Safari's Share menu, or
 
 Live page: https://laurencronon88.github.io/life-sandbox/loaf/ (the old `/cats/` and `/litter-watch/` addresses forward here)
 
+Try Loaf, for anyone's cats: https://laurencronon88.github.io/life-sandbox/loaf/try/ (see "Try Loaf" below).
+
 Demo, with sample numbers and its own separate saved data: https://laurencronon88.github.io/life-sandbox/loaf/demo/ (built by `python3 build-preview.py demo/index.html`; rebuild it after changing the app).
 
 ## How it works
@@ -32,9 +34,22 @@ The Care tab keeps a health record per cat, on the device only (never published,
 - **Last vet visit:** the latest visit on record; when its exact date is unknown, the date note shows instead, with the latest exactly dated visit underneath.
 - **Due:** what the clinic last listed as due, tied to the reminder it came from, plus your own reminders. An item stays open until a visit is recorded after that reminder, and past-due items show once per cat under Worth a look.
 - **Vaccines:** the latest date for each vaccine, with the clinic's due date when one is listed.
-- **History:** every event, newest or oldest first, typed as vet visit, procedure, vaccine, test, test result, symptom, appointment, clinic reminder, adoption or note, with its certainty (documented, exact date unknown, attendance unverified, owner report, reported by others, estimate). Source links sit in each record's private details. Missing dates, results and clinical details stay blank.
+- **History:** every event, newest or oldest first, typed as vet visit, procedure, vaccine, test, test result, symptom, appointment, clinic reminder, adoption or note, with its certainty (documented, exact date unknown, attendance unverified, owner report, reported by others, estimate) and its sources (name and date; links are not kept). Missing dates, results and clinical details stay blank.
 
-Records are added and edited in the app, or imported from a records file (`{"profiles": {...}, "records": [...]}`) with Import; importing the same file again updates entries by id. Export includes them. The Ask tab sees them, without source links; the daily note does not.
+Records are added and edited in the app, or imported from a records file (`{"profiles": {...}, "records": [...]}`) with Import; importing the same file again updates entries by id. Export includes them. The Ask tab sees them; the daily note does not.
+
+## Try Loaf (proof of concept for everyone)
+
+`/loaf/try/` runs the same app for anyone's cats, with nothing to install and no account:
+
+- A short setup adds each cat: name, photo (cropped and kept small on the phone), boy or girl (or neither), and birthday if known. "Cats" in the bottom bar adds or removes cats, or starts over.
+- No devices: the ring shows how much of today's Happy Cat goals are done (15 minutes of play, snuggles, and a litter check), and weight comes from weigh-ins logged by hand. Trends, the Chonk Chart, milestones (minus the two that need devices), health records and the Ask tab all work.
+- Wording follows each cat: he, she or they, and "the boys", "the girls" or "your cats".
+- Everything is kept on that phone under its own names, separate from the personal app and the demo. Nothing is uploaded, except Ask conversations sent to Anthropic with the user's own key.
+
+`build-try.py` writes `try/index.html` and `try/manifest.webmanifest` from the main page; run it after changing `index.html`.
+
+**What a full product would add beyond this proof of concept:** accounts and sync across devices (a small backend, with encrypted storage), device connections that do not depend on a personal GitHub setup (ideally through official partner APIs from Whisker and PETLIBRO, since today's connections are unofficial), Claude without users needing their own API key (calls made by the backend, with usage limits), and app-store packaging plus notifications.
 
 ## Security
 
@@ -42,7 +57,7 @@ This repository is public, so the setup assumes anyone can read the code, the si
 
 - **No camera, microphone or video anywhere.** The app never asks for camera, microphone or location, and the collector never calls PETLIBRO's camera, video or photo functions; it only notes whether a feeder has a camera. Live video stays inside the PETLIBRO app. Nothing in Loaf opens a port on your home network: the devices talk only to their makers' clouds, and the collector reads from those clouds on a schedule.
 - **Data is only ever published encrypted.** The collector refuses to run without `DATA_PASSWORD`. Published fields are limited to counts, levels, statuses, names and weights: no serial numbers, MAC addresses or Wi-Fi names.
-- **Health records, logs and the Claude key stay on the device** and are never uploaded, except that the Ask tab sends a summary (without source links) to Anthropic when you use it.
+- **Health records, logs and the Claude key stay on the device** and are never uploaded, except that the Ask tab sends a summary to Anthropic when you use it.
 - **Content Security Policy.** The app may load only its own files and talk only to its own site, `raw.githubusercontent.com` (the encrypted data) and `api.anthropic.com`; it cannot load outside scripts, frames or media. The demo cannot make any network request.
 - **Links** from records open only if they are ordinary `http(s)` links. Everything shown is inserted as text, never as HTML.
 - **Public logs** print counts and field names only, and error lines are cut short with URL parameters removed. GitHub hides secret values in logs.
