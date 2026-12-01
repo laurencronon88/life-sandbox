@@ -23,7 +23,7 @@ SYSTEM = """You write the daily check-in note inside Cat Check-in, a personal we
 
 You get a JSON summary: per cat, litter box visits per day and daily median weight from a Litter-Robot 4 (it weighs each cat on every visit); for the household, water drunk per day from a PETLIBRO fountain and meals dispensed from PETLIBRO feeders (neither can tell which cat ate or drank); and device status.
 
-Write two to four warm, plain sentences, using the cats' names. Say how each cat seems against his own normal, with the one or two numbers that matter. If something changed (more or fewer litter box visits, weight moving, water up or down, a device needing attention), say so calmly and say what to watch. You are not a vet and do not diagnose. If a male cat is making many more litter box trips than usual, say that frequent trips in male cats can mean a urinary blockage, which is an emergency, and to call a vet if he is straining or little comes out. No greeting, no sign-off, no headings, no lists."""
+Write two to four warm, plain sentences, using the cats' names. Say how each cat seems against his own normal, with the one or two numbers that matter. If something changed (more or fewer litter box visits, weight moving, water up or down, a device needing attention), say so calmly and say what to watch. You are not a vet and do not diagnose. If a male cat is making many more litter box trips than usual, say that frequent trips in male cats can mean a urinary blockage, which is an emergency, and to call a vet if he is straining or little comes out. A cat who lives indoors and outdoors may also go outside, so fewer litter box visits matter less for him. No greeting, no sign-off, no headings, no lists."""
 
 
 def summarize(data: dict, tz: str) -> dict:
@@ -42,6 +42,8 @@ def summarize(data: dict, tz: str) -> dict:
         cats.append({
             "name": cat["name"],
             "gender": cat.get("gender"),
+            "breed": cat.get("breed"),
+            "lives": cat.get("environment"),
             "typical_weight_lb": cat.get("typical_weight"),
             "last_visit": visits[0]["t"] if visits else None,
             "litter_visits_per_day": {d: per_day[d] for d in days},

@@ -29,6 +29,14 @@ def _day(read):
         return None
 
 
+def _text(read):
+    """A profile field, or None if it is missing or unreadable."""
+    try:
+        return read()
+    except (TypeError, ValueError, KeyError):
+        return None
+
+
 WEIGHT_EVENT = re.compile(r"Pet Weight Recorded: ([\d.]+)")
 
 
@@ -68,6 +76,9 @@ async def fetch() -> tuple[list[dict], list[dict], list, dict]:
             cat_id = public_id(pet.id)
             cats.append({"id": cat_id, "name": pet.name, "weight": pet.weight,
                          "gender": str(pet.gender) if pet.gender else None,
+                         "breed": _text(lambda: pet.breed if pet.breeds else None),
+                         "environment": _text(lambda: str(pet.environment_type) if pet.environment_type else None),
+                         "fixed": _text(lambda: pet.is_fixed),
                          "birthday": _day(lambda: pet.birthday),
                          "adopted": _day(lambda: pet.adoption_date)})
             history = await pet.fetch_weight_history(limit=200)

@@ -12,13 +12,14 @@ from attribution import iso
 
 random.seed(7)
 now = datetime.now(timezone.utc).replace(microsecond=0)
-cats = [{"id": "c0ffee01", "name": "Walter", "weight": 11.6, "gender": "male"},
-        {"id": "c0ffee02", "name": "Wylie", "weight": 12.1, "gender": "male"}]
+# Close to the boys' real Whisker profiles.
+cats = [{"id": "c0ffee01", "name": "Walter", "weight": 15.0, "gender": "male", "breed": "Snowshoe", "environment": "indoor/outdoor", "fixed": True},
+        {"id": "c0ffee02", "name": "Wylie", "weight": 14.3, "gender": "male", "breed": "Siamese", "environment": "indoor/outdoor", "fixed": True}]
 robot_weights, histories = [], {c["id"]: [] for c in cats}
 for day in range(40):
     for cat in cats:
         base = cat["weight"]
-        for _ in range(random.choice([2, 3, 3, 4])):
+        for _ in range(random.choice([3, 3, 4] if cat["name"] == "Walter" else [3, 4, 4])):
             ts = now - timedelta(days=day, hours=random.uniform(0, 24))
             weight = round(random.gauss(base, 0.1), 1)
             robot_weights.append((ts, weight))

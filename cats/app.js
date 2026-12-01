@@ -178,13 +178,16 @@ async function loadData() {
 //     within 20% scores full, 60% off scores zero (the fountain can't tell cats apart)
 // Signals without enough data are left out and the rest re-weighted.
 const clamp = (x) => Math.min(1, Math.max(0, x));
+// Cats who go outside may use the garden too, so a quiet litter box day is less of a signal.
+const goesOutside = (cat) => /outdoor/.test(cat.environment || '');
 function scoreAt(cat, end, water) {
   const seen = cat.visits.filter((v) => v.when <= end);
   const usual = seen.filter((v) => v.when > end - 8 * DAY && v.when <= end - DAY).length / 7;
   let litter = null;
   if (usual >= 0.5) {
     const last24 = seen.filter((v) => v.when > end - DAY).length;
-    litter = seen[0] && end - seen[0].when > DAY ? 0 : clamp(1 - Math.max(0, Math.abs(last24 - usual) - 1) / usual);
+    const quiet = goesOutside(cat) ? 0.4 : 0;
+    litter = seen[0] && end - seen[0].when > DAY ? quiet : Math.max(last24 < usual ? quiet : 0, clamp(1 - Math.max(0, Math.abs(last24 - usual) - 1) / usual));
   }
   const sure = seen.filter((v) => !v.guess);
   const recent = sure.filter((v) => v.when > end - 7 * DAY).map((v) => v.weight);
@@ -562,7 +565,11 @@ function model() {
     cat.chonk = chonkFor(cat);
     if (cat.chonk && cat.chonk.score < 3.5) add(cat, 'Looks under his ideal body condition on the Chonk Chart. Worth mentioning to your vet');
 
-    if (cat.last && now - cat.last.when > DAY) add(cat, `No litter box visit since ${dayName(cat.last.when).replace(/^(Today|Yesterday)$/, (w) => w.toLowerCase())} at ${timeFmt.format(cat.last.when)}`);
+    if (cat.last && now - cat.last.when > DAY) {
+      add(cat, `No litter box visit since ${dayName(cat.last.when).replace(/^(Today|Yesterday)$/, (w) => w.toLowerCase())} at ${timeFmt.format(cat.last.when)}` + (goesOutside(cat)
+        ? '. He goes outside too, so this may be fine; keep an eye out, and call your vet if he seems to be straining'
+        : ''));
+    }
     else if (cat.perDay >= 1 && cat.today >= Math.max(cat.perDay * 2, cat.perDay + 3)) {
       add(cat, `${cat.today} litter box visits today, about double the usual ${cat.perDay.toFixed(1)}` + (cat.gender === 'male'
         ? '. In male cats, frequent trips can mean a urinary blockage, which is an emergency: if he is straining or little comes out, call your vet now'
@@ -737,6 +744,7 @@ function catCard(cat, m) {
     el('div', 'catcard-head', ring(w.score, cat),
       el('div', 'who',
         el('span', 'catname', cat.name),
+        cat.breed || cat.environment ? el('span', 'breed', [cat.breed, cat.environment].filter(Boolean).join(' · ')) : null,
         el('span', 'score', el('b', 'scorenum', w.score == null ? '–' : `${w.score}%`), el('span', '', 'Wellness')),
         el('span', `zoneword ${z}`, ZONE_WORD[z]),
         notes.length ? el('span', 'milestone', notes.join(' · ')) : null)),
@@ -1442,7 +1450,7 @@ function snapshot(m) {
     now: m.now.toString(),
     sample_data: Boolean(data.demo || data.note),
     cats: m.cats.map((c) => ({
-      name: c.name, gender: c.gender ?? null, birthday: c.birthday ?? null, came_home: c.adopted ?? null,
+      name: c.name, gender: c.gender ?? null, breed: c.breed ?? null, lives: c.environment ?? null, neutered: c.fixed ?? null, birthday: c.birthday ?? null, came_home: c.adopted ?? null,
       wellness_today: c.wellness, wellness_last_14_days: c.history.map((h) => h.score),
       happy_cat: { goals_today: c.goals, streak_days: c.streak, happy_days_this_week: c.happyWeek, level: c.level ? `${c.level.n} ${c.level.title}` : null, purr_points: c.level?.points ?? null, milestones_unlocked: MILESTONES.filter((ms) => c.unlocked?.[ms.id]).map((ms) => ms.name), treats_today: c.treatsToday },
       litter: { last_visit: c.last?.t ?? null, visits_last_24h: c.last24, usual_per_day: +c.perDay.toFixed(1), visits_per_day_last_14: Object.fromEntries(days14.map((k) => [k, c.visits.filter((v) => isoDay(v.when) === k).length])) },
@@ -1468,7 +1476,7 @@ function systemPrompt(m) {
       type: 'text',
       text: `You are the care companion inside Cat Check-in, a personal wellness app for ${names}. Their owner loves them and checks in from wherever they are. Be warm and personal, and use the cats' names.
 
-What you can see, as JSON after these instructions: a Litter-Robot 4 that weighs each cat on every visit (visits and weights per cat; "best guess" visits are ones the weight could not settle), PETLIBRO feeders (meals dispensed for the whole household, not per cat), a PETLIBRO fountain (water drunk by the household, not per cat), and the owner's own log (play, brushing, cuddles, treats, hairballs, not eating, notes) and care reminders. There is no activity, sleep or location sensor; say so if asked about those rather than guessing.
+What you can see, as JSON after these instructions: a Litter-Robot 4 that weighs each cat on every visit (visits and weights per cat; "best guess" visits are ones the weight could not settle), PETLIBRO feeders (meals dispensed for the whole household, not per cat), a PETLIBRO fountain (water drunk by the household, not per cat), and the owner's own log (play, brushing, cuddles, treats, hairballs, not eating, notes) and care reminders. There is no activity, sleep or location sensor; say so if asked about those rather than guessing. If a cat lives indoors and outdoors, he may also go to the toilet outside, so fewer litter box visits are a weaker signal for him; still take straining or crying in the box seriously.
 
 The app's wellness score (0-100) combines litter routine (40%), weight steadiness over a month (40%) and household water (20%). A Happy Cat day means 15 minutes of logged play (Zoomies), some bonding (Snuggles: cuddles or brushing) and a wellness score of 67 or more (Feeling good). Purr points from logged play, snuggles, Happy Cat days and milestones raise each cat's level (Kitten, Tabby, House Panther, Couch Lion, Purr Royalty, Legendary Loaf). Cheer the owner on about these, warmly and briefly. The Chonk Chart is a playful scale on top of the vet body condition score (BCS 1-9, 4-5 ideal): Smol Noodle (1-3), A Fine Boi (4-5), He Chomnk (6), A Heckin' Chonker (7), Hefty Chonk (8), Mega Chonker (9), Oh Lawd He Comin' (beyond 9). Keep it kind; never shame. For extra weight, suggest more play and measured meals and checking with the vet before any diet change; cats must never crash-diet.
 
