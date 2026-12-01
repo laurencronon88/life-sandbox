@@ -33,12 +33,14 @@ async def fake_litter():
 
 
 devices = [
-    {"id": "feed0001", "name": "Kitchen feeder", "model": "Granary Smart Feeder", "online": True,
+    {"id": "feed0001", "name": "Kitchen feeder", "model": "Granary Smart Camera Feeder", "online": True,
      "kind": "feeder", "meals_today": 2, "portions_today": 4, "eating_times_today": None,
-     "food_ok": True, "desiccant_days": 12, "battery": None},
+     "food_ok": True, "desiccant_days": 12, "battery": None, "camera": True, "bowls_today": [2, 2],
+     "schedule": [{"time": "07:00", "portions": 2}, {"time": "12:00", "portions": 2}, {"time": "18:00", "portions": 2}, {"time": "23:00", "portions": 2}]},
     {"id": "feed0002", "name": "Office feeder", "model": "Granary Smart Feeder", "online": True,
      "kind": "feeder", "meals_today": 2, "portions_today": 4, "eating_times_today": None,
-     "food_ok": True, "desiccant_days": 18, "battery": None},
+     "food_ok": True, "desiccant_days": 18, "battery": None, "camera": False,
+     "schedule": [{"time": "12:00", "portions": 2}, {"time": "23:00", "portions": 2}]},
     {"id": "font0001", "name": "Fountain", "model": "Dockstream Smart Fountain", "online": True,
      "kind": "fountain", "water_ml_today": 205, "water_level": 64, "filter_days": 9, "cleaning_days": 2},
 ]
@@ -48,7 +50,7 @@ for day in range(30, 0, -1):
     past = [dict(d) for d in devices]
     past[2]["water_ml_today"] = random.randint(180, 230)
     meals = [{"t": iso(then.replace(hour=h, minute=0, second=0)), "device": d["id"], "portions": 2}
-             for d in past[:2] for h in (12, 23)]
+             for d in past[:2] for h in ((7, 12, 18, 23) if d["id"] == "feed0001" else (12, 23))]
     feeding = petlibro.merge_feeding(feeding, past, meals, then, "America/New_York")
 out = Path(__file__).parent.parent / "data" / "sample.json"
 out.unlink(missing_ok=True)

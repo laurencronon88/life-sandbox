@@ -506,7 +506,9 @@ function renderToday(m) {
   const feeders = (data.feeding?.devices || []).filter((d) => d.kind === 'feeder');
   if (feeders.length) {
     const low = feeders.filter((d) => d.food_ok === false);
-    tiles.push(tile('Meals today', feeders.reduce((s, d) => s + (d.meals_today || 0), 0), low.length ? `${low.length} feeder${low.length > 1 ? 's' : ''} low` : 'food levels OK', low.length));
+    const upcoming = feeders.flatMap((d) => scheduleFor(d, data.feeding.meals || [], m.now)).filter((slot) => !slot.past && !slot.skipped).sort((a, b) => a.at - b.at)[0];
+    tiles.push(tile('Meals today', feeders.reduce((s, d) => s + (d.meals_today || 0), 0),
+      low.length ? `${low.length} feeder${low.length > 1 ? 's' : ''} low` : upcoming ? `next at ${timeFmt.format(upcoming.at)}` : 'food levels OK', low.length));
   }
   for (const r of data.robots) tiles.push(tile('Litter box', r.online ? r.status : 'Offline', `drawer ${r.waste_drawer_level}% full`, !r.online || r.waste_drawer_level >= 80));
   $('homeTiles').replaceChildren(...tiles);
@@ -732,6 +734,17 @@ function deviceCard(kind, name, big, sub, rows, accent) {
   card.style.setProperty('--accent', accent);
   return card;
 }
+// Today's feeding schedule for one feeder: past times are matched to recorded meals.
+function scheduleFor(d, meals, now) {
+  const mine = meals.filter((meal) => meal.device === d.id).map((meal) => new Date(meal.t));
+  return (d.schedule || []).map((slot) => {
+    const [h, mi] = slot.time.split(':').map(Number);
+    const at = new Date(now); at.setHours(h, mi, 0, 0);
+    const served = mine.some((t) => Math.abs(t - at) <= 45 * 60000);
+    return { ...slot, at, served, past: at <= now };
+  });
+}
+
 function renderDevices() {
   $('connect').hidden = !(data.demo || data.note);
   const days = (n) => (n == null ? '–' : plural(n, 'day'));
@@ -746,8 +759,23 @@ function renderDevices() {
         [['Water level', d.water_level != null ? `${d.water_level}%` : '–'], ['Filter', days(d.filter_days)], ['Cleaning', days(d.cleaning_days)]], 'var(--water)'));
     } else {
       const last = lastMeal[d.id];
-      cards.push(deviceCard('Feeder', d.name, last ? ago(last) : 'No meals yet', last ? `last meal at ${timeFmt.format(last)}` : null,
-        [['Meals today', d.meals_today ?? '–'], ['Portions', d.portions_today ?? '–'], ['Food', d.food_ok == null ? '–' : d.food_ok ? 'OK' : 'Low']], 'var(--food)'));
+      const slots = scheduleFor(d, feeding.meals || [], new Date());
+      const next = slots.find((slot) => !slot.past && !slot.skipped);
+      const sub = [last ? `last meal at ${timeFmt.format(last)}` : null, next ? `next at ${timeFmt.format(next.at)}` : null].filter(Boolean).join(' · ');
+      const card = deviceCard(d.camera ? 'Camera feeder' : 'Feeder', d.name, last ? ago(last) : 'No meals yet', sub || null,
+        [['Meals today', d.meals_today ?? '–'], ['Portions', d.portions_today ?? '–'], ['Food', d.food_ok == null ? '–' : d.food_ok ? 'OK' : 'Low']], 'var(--food)');
+      if (d.bowls_today) {
+        card.append(el('div', 'bowls', ...d.bowls_today.map((n, i) => el('span', 'bowl', el('b', '', n), el('small', '', `bowl ${i + 1}`)))));
+      }
+      if (slots.length) {
+        card.append(el('p', 'label', "Today's schedule"), el('div', 'slots', ...slots.map((slot) => el('span',
+          `slot${slot.skipped ? ' skipped' : slot.served ? ' served' : slot === next ? ' next' : ''}`,
+          el('b', '', timeFmt.format(slot.at)),
+          el('small', '', slot.skipped ? 'skipped' : slot.served ? '✓ served' : slot === next ? 'next' : slot.past ? '' : 'later'),
+          slot.portions != null ? el('small', '', plural(slot.portions, 'portion')) : null))));
+      }
+      if (d.camera) card.append(el('p', 'muted small appnote', 'Live video, photos, feeding now and schedule changes: open the PETLIBRO app.'));
+      cards.push(card);
     }
   }
   $('devices').replaceChildren(...cards);

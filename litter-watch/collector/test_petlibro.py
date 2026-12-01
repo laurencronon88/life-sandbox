@@ -14,6 +14,14 @@ class PetlibroTest(unittest.TestCase):
         self.assertEqual((feeder["kind"], feeder["meals_today"], feeder["food_ok"]), ("feeder", 2, True))
         self.assertNotIn("SN1", str(fountain))
 
+    def test_camera_feeder_with_two_bowls_and_schedule(self):
+        plan = {"plans": [{"executionTime": "18:00", "grainNum": 2}, {"executionTime": "7:00", "grainNum": 2, "isSkipped": True}]}
+        feeder = describe({"deviceSn": "SN3", "name": "Kitchen"}, {"surplusGrain": True, "resolution": "1080P"},
+                          {"todayFeedingTimes": 1, "todayFeedingQuantities": [2, 2]}, plan)
+        self.assertTrue(feeder["camera"])
+        self.assertEqual(feeder["bowls_today"], [2, 2])
+        self.assertEqual(feeder["schedule"], [{"time": "07:00", "portions": 2, "skipped": True}, {"time": "18:00", "portions": 2}])
+
     def test_parse_meals(self):
         days = [{"workRecords": [
             {"type": "GRAIN_OUTPUT_SUCCESS", "recordTime": 1796137200000, "actualGrainNum": 2, "petName": "Miso"},
