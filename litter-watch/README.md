@@ -16,7 +16,7 @@ Live page: https://laurencronon88.github.io/life-sandbox/litter-watch/
 1. A scheduled GitHub Action (`.github/workflows/litter-watch-collect.yml`) runs every 15 minutes. It signs in to Whisker and PETLIBRO and reads the devices. It only reads; it never changes a setting or dispenses food.
 2. `collector/attribution.py` turns the robot's weight events into visits. A visit Whisker assigned to a pet keeps that cat. Any other visit goes to the cat whose typical weight is nearest, and is marked "best guess" when two cats are within 0.5 lb of fitting.
 3. `collector/petlibro.py` reads each feeder's dispensed meals and food level, and the fountain's water drunk today, water level, and filter and cleaning countdowns. One totals row is kept per day.
-4. The result is pushed to the `litter-watch-data` branch as `visits.json`, which the page reads. Until that branch exists, the page shows `data/sample.json` with a "Sample data" banner.
+4. The result is pushed to the `litter-watch-data` branch as `visits.json`, which the page reads. Until that branch exists, the page shows `data/sample.json` with sample numbers and a note saying so.
 
 Tapping a visit in the log changes whose it was. Corrections are stored in that browser only.
 
