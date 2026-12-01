@@ -145,6 +145,7 @@ function render() {
     if (r.waste_drawer_level >= 80) health.push(`${r.name}'s waste drawer is ${r.waste_drawer_level}% full.`);
   }
   renderFeeding(health);
+  renderCare(cats, health);
   $('health').replaceChildren(...(health.length ? health.map((t) => el('li', 'flag', t)) : [el('li', 'clear', 'Nothing unusual right now.')]));
 
   // Visit log
@@ -245,6 +246,114 @@ function renderFeeding(health) {
     return row;
   }));
 }
+
+// ---- Vet records and reminders (stored in this browser only) ----
+const CARE_KEY = 'litter-watch-care';
+const isoDay = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const fromDay = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const dateFmt = new Intl.DateTimeFormat([], { year: 'numeric', month: 'short', day: 'numeric' });
+const REPEATS = { 1: 'monthly', 3: 'every 3 months', 6: 'every 6 months', 12: 'yearly' };
+let careMemory = [];
+
+function careItems() {
+  try { return JSON.parse(localStorage.getItem(CARE_KEY)) || []; } catch { return careMemory; }
+}
+function saveCare(items) {
+  careMemory = items;
+  try { localStorage.setItem(CARE_KEY, JSON.stringify(items)); } catch { $('careMsg').textContent = 'This browser is not saving data, so entries will be lost when the page closes.'; }
+  render();
+}
+function validCare(x) {
+  return x && typeof x.id === 'string' && typeof x.text === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x.date) && typeof x.type === 'string';
+}
+
+function renderCare(cats, health) {
+  const items = careItems();
+  const catName = (id) => (cats.find((c) => c.id === id) || {}).name || 'All cats';
+  const select = $('careForm').elements.cat;
+  if (select.options.length !== cats.length + 1) {
+    select.replaceChildren(new Option('All cats', 'all'), ...cats.map((c) => new Option(c.name, c.id)));
+  }
+  const today = isoDay(new Date());
+  const soon = isoDay(new Date(Date.now() + 7 * 864e5));
+  const row = (item, label, tag, actions) => {
+    const div = el('div', 'visit plain');
+    const who = el('span', 'who', `${catName(item.cat)}: ${item.text}`);
+    if (tag) who.append(el('span', tag[1], tag[0]));
+    div.append(el('span', 'time wide', label), who, ...actions.map(([text, fn]) => {
+      const b = el('button', 'mini', text); b.type = 'button'; b.addEventListener('click', fn); return b;
+    }));
+    return div;
+  };
+  const remove = (item) => () => { if (confirm(`Delete "${item.text}"?`)) saveCare(careItems().filter((x) => x.id !== item.id)); };
+
+  const reminders = items.filter((x) => x.type === 'reminder').sort((a, b) => a.date.localeCompare(b.date));
+  $('reminders').replaceChildren(...(reminders.length ? reminders.map((item) => {
+    const overdue = item.date < today;
+    if (overdue) health.push(`Overdue since ${dateFmt.format(fromDay(item.date))}: ${item.text} (${catName(item.cat)}).`);
+    else if (item.date <= soon) health.push(`Due ${item.date === today ? 'today' : dateFmt.format(fromDay(item.date))}: ${item.text} (${catName(item.cat)}).`);
+    const tag = overdue ? ['Overdue', 'tag'] : item.repeat ? [`Repeats ${REPEATS[item.repeat]}`, 'tag set'] : null;
+    return row(item, dateFmt.format(fromDay(item.date)), tag, [['Done', () => {
+      // Log it as a record, then move a repeating reminder to its next date.
+      const all = careItems().filter((x) => x.id !== item.id);
+      all.push({ id: crypto.randomUUID(), type: 'Note', cat: item.cat, text: `Done: ${item.text}`, date: today });
+      if (item.repeat) {
+        const next = fromDay(item.date < today ? today : item.date);
+        next.setMonth(next.getMonth() + item.repeat);
+        all.push({ ...item, date: isoDay(next) });
+      }
+      saveCare(all);
+    }], ['Delete', remove(item)]]);
+  }) : [el('p', 'muted small', 'No reminders yet.')]));
+
+  const records = items.filter((x) => x.type !== 'reminder').sort((a, b) => b.date.localeCompare(a.date));
+  $('records').replaceChildren(...(records.length ? records.map((item) =>
+    row(item, dateFmt.format(fromDay(item.date)), [item.type, 'tag set'], [['Delete', remove(item)]])) : [el('p', 'muted small', 'No records yet.')]));
+}
+
+(function setUpCare() {
+  const form = $('careForm');
+  const sync = () => {
+    const reminder = form.elements.type.value === 'reminder';
+    $('repeatField').hidden = !reminder;
+    $('dateLabel').textContent = reminder ? 'Due' : 'Date';
+  };
+  form.elements.type.addEventListener('change', sync);
+  form.elements.date.value = isoDay(new Date());
+  sync();
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const f = form.elements;
+    const item = { id: crypto.randomUUID(), type: f.type.value, cat: f.cat.value, text: f.text.value.trim(), date: f.date.value };
+    if (item.type === 'reminder' && +f.repeat.value) item.repeat = +f.repeat.value;
+    if (!item.text) return;
+    f.text.value = '';
+    saveCare([...careItems(), item]);
+  });
+  $('export').addEventListener('click', () => {
+    const a = el('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(careItems(), null, 1)], { type: 'application/json' }));
+    a.download = `cat-care-records-${isoDay(new Date())}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+  $('import').addEventListener('click', () => $('importFile').click());
+  $('importFile').addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const incoming = JSON.parse(await file.text());
+      if (!Array.isArray(incoming) || !incoming.every(validCare)) throw new Error('bad file');
+      const have = new Set(careItems().map((x) => x.id));
+      const fresh = incoming.filter((x) => !have.has(x.id));
+      saveCare([...careItems(), ...fresh]);
+      $('careMsg').textContent = `Imported ${fresh.length} new entr${fresh.length === 1 ? 'y' : 'ies'}.`;
+    } catch {
+      $('careMsg').textContent = 'That file is not a Litter Watch export, so nothing was imported.';
+    }
+  });
+})();
 
 $('more').addEventListener('click', () => { shown += 100; render(); });
 load();

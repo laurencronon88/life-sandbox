@@ -37,6 +37,44 @@
     <div id="meals"></div>
   </section>
   <section>
+    <h2>Vet records and reminders</h2>
+    <p class="muted small">Kept in this browser only, never uploaded or shown to anyone else. Use Export to back up or move them to another device.</p>
+    <h3 class="sub">Reminders</h3>
+    <div id="reminders"></div>
+    <h3 class="sub">Records</h3>
+    <div id="records"></div>
+    <form id="careForm" class="care">
+      <label>Type
+        <select name="type">
+          <option value="reminder">Reminder</option>
+          <option>Vet visit</option>
+          <option>Vaccine</option>
+          <option>Medication</option>
+          <option>Note</option>
+        </select>
+      </label>
+      <label>Cat <select name="cat"></select></label>
+      <label class="grow">Details <input name="text" required maxlength="200" placeholder="e.g. Rabies booster"></label>
+      <label><span id="dateLabel">Due</span> <input name="date" type="date" required></label>
+      <label id="repeatField">Repeats
+        <select name="repeat">
+          <option value="0">Never</option>
+          <option value="1">Monthly</option>
+          <option value="3">Every 3 months</option>
+          <option value="6">Every 6 months</option>
+          <option value="12">Yearly</option>
+        </select>
+      </label>
+      <button>Add</button>
+    </form>
+    <p class="careTools">
+      <button type="button" id="export">Export</button>
+      <button type="button" id="import">Import</button>
+      <input type="file" id="importFile" accept="application/json" hidden>
+      <span id="careMsg" class="muted small" role="status"></span>
+    </p>
+  </section>
+  <section>
     <h2>Visit log</h2>
     <p class="muted small">“Best guess” means the weight fits more than one cat. Tap a visit to change whose it was; your corrections are kept in this browser.</p>
     <div id="log"></div>

@@ -24,6 +24,10 @@ The page flags:
 
 These are prompts to look closer, not a diagnosis.
 
+## Vet records and reminders
+
+The page has a section for vet visits, vaccines, medications, notes and reminders. A reminder that is overdue or due within 7 days appears in the health check, and marking a repeating reminder done moves it to its next date. These entries are stored only in the browser they were typed into; they are not uploaded and are not part of the public data. Export saves them to a file and Import loads that file on another device.
+
 ## Setup
 
 1. Merge this folder and the workflow into `main` (scheduled Actions only run from the default branch).
