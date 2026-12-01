@@ -29,6 +29,12 @@ def _day(read):
         return None
 
 
+def safe_error(err) -> str:
+    """Error text for the public Actions log: no URL parameters, and kept short."""
+    text = re.sub(r"(https?://[^\s?#]+)[?#][^\s]*", r"\1", str(err))
+    return text[:300]
+
+
 def _text(read):
     """A profile field, or None if it is missing or unreadable."""
     try:
@@ -112,6 +118,8 @@ def collect_feeding(data: dict, now: datetime) -> None:
 def main(path: Path) -> None:
     now = datetime.now(timezone.utc)
     password = os.environ.get("DATA_PASSWORD") or None
+    if not password and os.environ.get("GITHUB_ACTIONS"):
+        sys.exit("DATA_PASSWORD is not set. Refusing to publish unencrypted data from a public repository.")
     data, salt = storage.read(path, password)
     data.setdefault("robots", []), data.setdefault("cats", []), data.setdefault("visits", [])
     sources = data.setdefault("sources", {})
@@ -126,13 +134,13 @@ def main(path: Path) -> None:
             sources[name] = iso(now)
         except Exception as err:  # noqa: BLE001
             failed.append(name)
-            print(f"{name} failed: {type(err).__name__}: {err}", file=sys.stderr)
+            print(f"{name} failed: {type(err).__name__}: {safe_error(err)}", file=sys.stderr)
     # Claude's daily note. Optional, once a day, and never fails the run.
     if os.environ.get("ANTHROPIC_API_KEY"):
         try:
             print("Claude note:", ai_note.write_note(data, now, os.environ.get("TIMEZONE") or "America/New_York"))
         except Exception as err:  # noqa: BLE001
-            print(f"Claude note skipped: {type(err).__name__}: {err}", file=sys.stderr)
+            print(f"Claude note skipped: {type(err).__name__}: {safe_error(err)}", file=sys.stderr)
     data["updated"] = iso(now)
     storage.write(path, data, password, salt)
     if failed:

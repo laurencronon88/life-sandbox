@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src 'none'; media-src 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0a0b0d">
 <meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -738,7 +740,7 @@ body { background: radial-gradient(1200px 600px at 85% -10%, rgb(34 224 107 / 9%
           <li>Add <code>WHISKER_EMAIL</code> and <code>WHISKER_PASSWORD</code>: the login for the Whisker app (Litter-Robot).</li>
           <li>Optional: add <code>PETLIBRO_EMAIL</code> and <code>PETLIBRO_PASSWORD</code> for the feeders and fountain. Use a second PETLIBRO account with the devices shared to it, or your phone gets logged out.</li>
           <li>Optional: add <code>ANTHROPIC_API_KEY</code> for Claude's daily note.</li>
-          <li>Optional but recommended: add <code>DATA_PASSWORD</code>, a password of your choice. The boys' data is then encrypted, and the app asks for it once per device.</li>
+          <li>Add <code>DATA_PASSWORD</code>, a password of your choice (required). The boys' data is only ever published encrypted, and the app asks for this password once per device.</li>
           <li>On the <b>Variables</b> tab, add <code>TIMEZONE</code>, for example <code>America/Chicago</code>.</li>
           <li>Open <a href="https://github.com/laurencronon88/life-sandbox/actions/workflows/loaf-collect.yml" target="_blank" rel="noopener">the collector</a>, choose <b>Run workflow</b>, and wait a minute.</li>
         </ol>
@@ -778,7 +780,7 @@ body { background: radial-gradient(1200px 600px at 85% -10%, rgb(34 224 107 / 9%
       <label class="field">Ideal weight from your vet, if you know it (lb) <input name="ideal" type="number" min="3" max="30" step="0.1" inputmode="decimal" placeholder="Optional"></label>
       <p id="chonkMsg" class="sheet-msg" role="alert"></p>
       <div class="sheet-actions">
-        <button type="button" class="secondary" onclick="this.closest('dialog').close()">Cancel</button>
+        <button type="button" class="secondary close-sheet">Cancel</button>
         <button class="primary">See where he lands</button>
       </div>
     </form>
@@ -823,7 +825,7 @@ body { background: radial-gradient(1200px 600px at 85% -10%, rgb(34 224 107 / 9%
       <p id="recordMsg" class="sheet-msg" role="alert"></p>
       <div class="sheet-actions">
         <button type="button" id="recordDelete" class="secondary" hidden>Delete</button>
-        <button type="button" class="secondary" onclick="this.closest('dialog').close()">Cancel</button>
+        <button type="button" class="secondary close-sheet">Cancel</button>
         <button class="primary">Save</button>
       </div>
     </form>
@@ -845,7 +847,7 @@ body { background: radial-gradient(1200px 600px at 85% -10%, rgb(34 224 107 / 9%
         <label class="field wide">Notes <textarea name="notes" rows="2" maxlength="1000"></textarea></label>
       </div>
       <div class="sheet-actions">
-        <button type="button" class="secondary" onclick="this.closest('dialog').close()">Cancel</button>
+        <button type="button" class="secondary close-sheet">Cancel</button>
         <button class="primary">Save</button>
       </div>
     </form>
@@ -2397,14 +2399,16 @@ function ageText(birthday, now = new Date()) {
   return years ? `${plural(years, 'year')}${months ? `, ${plural(months, 'month')}` : ''} old` : `${plural(months, 'month')} old`;
 }
 
+// Only ordinary web links are ever turned into links (never javascript: or data: URLs).
+const safeUrl = (url) => { try { const u = new URL(url); return u.protocol === 'https:' || u.protocol === 'http:' ? u.href : null; } catch { return null; } };
 function sourceList(sources) {
   if (!sources?.length) return null;
   return el('details', 'sources', el('summary', '', `Source${sources.length > 1 ? 's' : ''} (${sources.length})`),
     el('ul', '', ...sources.map((src) => {
       const li = el('li', '', src.label || 'Source', src.date ? ` · ${fmtDay(src.date)}` : '');
-      if (src.url) {
+      if (safeUrl(src.url)) {
         const a = el('a', '', 'Open');
-        a.href = src.url; a.target = '_blank'; a.rel = 'noopener noreferrer';
+        a.href = safeUrl(src.url); a.target = '_blank'; a.rel = 'noopener noreferrer';
         li.append(' · ', a);
       }
       return li;
@@ -2569,7 +2573,7 @@ function saveRecordForm() {
     results: f.results.value.trim() || null, details: f.details.value.trim() || null,
     due, historical: f.historical.checked,
   };
-  const first = { label: f.srcLabel.value.trim(), date: f.srcDate.value || null, url: f.srcUrl.value.trim() || null };
+  const first = { label: f.srcLabel.value.trim(), date: f.srcDate.value || null, url: safeUrl(f.srcUrl.value.trim()) };
   const rest = (editing?.sources || []).slice(1);
   rec.sources = first.label || first.url ? [first, ...rest] : rest;
   save(RECORD_KEY, [...records().filter((x) => x.id !== rec.id), rec]);
@@ -2948,6 +2952,7 @@ window.addEventListener('hashchange', syncTab);
 window.addEventListener('popstate', syncTab);
 document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => go(b.dataset.tab)));
 $('refresh').addEventListener('click', loadData);
+document.querySelectorAll('.close-sheet').forEach((b) => b.addEventListener('click', () => b.closest('dialog').close()));
 $('addRecord').addEventListener('click', () => openRecord());
 $('histOrder').addEventListener('click', () => { view.oldestFirst = !view.oldestFirst; render(); });
 $('healthImport').addEventListener('click', () => $('importFile').click());
