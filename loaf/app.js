@@ -288,7 +288,7 @@ function scoreAt(cat, end, water) {
   return { score: Math.round((100 * used.reduce((s, k) => s + weights[k] * parts[k], 0)) / total), parts };
 }
 const zone = (score) => (score == null ? 'none' : score >= 67 ? 'green' : score >= 34 ? 'yellow' : 'red');
-const ZONE_WORD = { green: 'On track', yellow: 'Some changes', red: 'Worth a look', none: 'Not enough data' };
+const ZONE_WORD = { green: 'Thriving', yellow: 'Fair', red: 'Low', none: 'Not enough data' };
 
 // ---------- icons, drawn for this app ----------
 // Each glyph is a list of [element, attributes] on a 24x24 grid, stroked in the current colour.
@@ -534,7 +534,7 @@ function updateProgress(m) {
     if (cat.goals.happy && !sample && !mine.happy.includes(today)) {
       mine.happy.push(today);
       changed = true;
-      if (!firstRun) celebrations.push({ icon: 'catface', color: '#7B58B8', title: `${cat.name} is a Happy Cat today!`, text: 'Play, connection and a steady routine today.' });
+      if (!firstRun) celebrations.push({ icon: 'catface', color: '#7B58B8', title: `${cat.name} is a Happy Cat today!`, text: 'Play, snuggles and feeling good. Purrfect.' });
     }
     const checks = milestoneChecks(cat, m);
     for (const ms of MILESTONES) {
@@ -838,75 +838,6 @@ function render() {
 
 const joinNames = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} & ${names[names.length - 1]}`);
 
-// What the data can't see right now, said plainly.
-function gapsFor(m) {
-  if (LOCAL || data.demo || data.note) return '';
-  const gaps = [];
-  const late = Object.entries(data.sources || {}).filter(([, at]) => (m.now - new Date(at)) / 60000 > STALE_MINUTES).map(([k]) => (k === 'whisker' ? 'Litter-Robot' : 'feeders and fountain'));
-  if (late.length) gaps.push(`No fresh data from the ${late.join(' or ')}.`);
-  if (!data.feeding) gaps.push('Meals and water are not connected, so they are not part of these reads.');
-  return gaps.join(' ');
-}
-
-// Each cat's daily read: what was observed, where it came from, and anything worth a look.
-function dailyRead(cat, m) {
-  const today = isoDay(m.now);
-  const lines = [];
-  let source;
-  if (cat.manual) {
-    const logged = cat.logs.filter((e) => isoDay(e.when) === today);
-    const play = logged.filter((e) => e.kind === 'play').reduce((t, e) => t + (e.minutes || 0), 0);
-    const bits = [play ? `${play} minutes of play` : null, logged.some((e) => KINDS[e.kind]?.group === 'bond') ? 'some one-on-one time' : null,
-      logged.some((e) => e.kind === 'litter') ? 'a litter check' : null, logged.some((e) => KINDS[e.kind]?.group === 'calm') ? 'rest' : null].filter(Boolean);
-    lines.push(bits.length ? `You logged ${joinNames(bits).replace(' & ', ' and ')} today.` : 'Nothing logged yet today.');
-    if (cat.weighs?.[0]) lines.push(`Last weigh-in ${cat.weighs[0].weightLb} lb, ${dayName(cat.weighs[0].when).toLowerCase()}.`);
-    source = 'From your log';
-  } else {
-    if (!cat.visits.length) lines.push('No litter box visits on record yet.');
-    else if (cat.last && m.now - cat.last.when > DAY) lines.push(`No litter box visit recorded since ${dayName(cat.last.when).toLowerCase()} at ${timeFmt.format(cat.last.when)}.`);
-    else {
-      const usual = cat.perDay;
-      const n = cat.today;
-      const pace = usual * Math.min(1, (m.now - new Date(today + 'T00:00:00')) / DAY + 0.15);
-      // Say what was observed; only call it unusual when it clearly is.
-      lines.push(n >= Math.max(usual * 2, usual + 3) ? `More litter box visits than usual today: ${n}, usually about ${usual.toFixed(1)} a day.`
-        : n === 0 && pace >= 2 ? `No litter box visits yet today; usually about ${usual.toFixed(1)} a day.`
-          : `${plural(n, 'litter box visit')} so far today, usually about ${usual.toFixed(1)} a day.`);
-    }
-    if (cat.weightNow && cat.weightThisWeek) {
-      const pct = cat.weightChange == null ? null : cat.weightChange * 100;
-      lines.push(pct != null && Math.abs(pct) >= 2 ? `Weight ${pct < 0 ? 'down' : 'up'} ${Math.abs(pct).toFixed(0)}% over about a month, ${cat.weightNow.toFixed(1)} lb this week.` : `Weight steady at ${cat.weightNow.toFixed(1)} lb.`);
-    }
-    const guesses = cat.visits.filter((v) => v.guess && m.now - v.when < DAY).length;
-    source = `From the Litter-Robot${guesses ? `. ${plural(guesses, 'visit')} today matched by weight alone` : ''}`;
-  }
-  const latestLog = cat.logs.find((e) => e.note && m.now - e.when < 3 * DAY);
-  return { lines, source, watch: cat.flags[0]?.text || null, noted: latestLog ? latestLog.note : null };
-}
-
-// One small, attainable next step, with an easy way to record how it went.
-function nextStep(m) {
-  const today = isoDay(m.now);
-  for (const cat of m.cats) {
-    const due = clinicDue(cat);
-    if (due && due.open && due.items.some((d) => d.date < today)) {
-      return { cat, title: `Book ${cat.name}'s overdue checkup`, text: `${due.reminder.clinic ? due.reminder.clinic.replace(/ Animal Hospital$/, '') : 'The clinic'} listed it as due. Add the visit in Care once it's done.`, action: 'Open Care →', go: () => { view.cat = cat.id; go('care'); } };
-    }
-  }
-  for (const cat of m.cats) {
-    const g = cat.goals || {};
-    const noted = dailyRead(cat, m).noted;
-    if ((g.play || 0) < PLAY_GOAL) {
-      return { cat, title: `Try a short wand session with ${cat.name}`, text: noted ? `You noted: "${noted}".` : 'Five to ten minutes before a meal suits most cats.', action: 'Log how it went →', kind: 'play' };
-    }
-    if (!g.bond) return { cat, title: `Some quiet one-on-one time with ${cat.name}`, text: 'A lap session or a gentle brush both count.', action: 'Log how it went →', kind: 'cuddle' };
-    if (cat.manual && !g.well) return { cat, title: `A quick look at ${cat.name}'s litter box`, text: 'Normal amount, shape and colour is what you are looking for.', action: 'Log it →', kind: 'litter' };
-    if (cat.manual && !(cat.weighs || []).some((e) => m.now - e.when < 14 * DAY)) return { cat, title: `Weigh ${cat.name} this week`, text: 'Weigh yourself holding them, then subtract your own weight.', action: 'Log a weigh-in →', kind: 'weigh' };
-  }
-  const cat = m.cats[0];
-  return cat ? { cat, title: 'Room for rest', text: "Today's goals are done. A warm, quiet spot is a good next thing.", action: 'Log rest →', kind: 'rest' } : null;
-}
-
 function storyFor(m, names) {
   const today = m.cats.flatMap((c) => milestones(c, m.now)).filter((x) => x.days === 0).map((x) => `${x.text} today!`);
   const since = m.now - DAY;
@@ -936,8 +867,10 @@ function renderHeader(m) {
   $('greeting').textContent = h < 5 ? 'Late night check-in' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
   const flaggedCats = new Set(m.flags.map((f) => f.cat));
   const n = m.flags.length;
-  $('headline').textContent = m.cats.length === 1 ? `How is ${m.cats[0].name} doing?` : `How are ${crew(m.cats).the} doing?`;
-  $('story').textContent = gapsFor(m);
+  $('headline').textContent = !n ? `${names} ${m.cats.length === 1 ? 'is' : 'are'} doing well`
+    : flaggedCats.size === 1 && [...flaggedCats][0] ? `${[...flaggedCats][0].name} could use a little attention`
+      : `${plural(n, 'thing')} to check on`;
+  $('story').textContent = storyFor(m, names);
   const hero = $('hero');
   const heroPhoto = LOCAL ? m.cats.map(photoFor).find(Boolean) : HERO_PHOTO;
   hero.classList.toggle('nophoto', !heroPhoto);
@@ -975,14 +908,13 @@ function catCard(cat, m) {
       el('div', 'who',
         el('span', 'catname', cat.name),
         cat.breed || cat.environment ? el('span', 'breed', [cat.breed, cat.environment].filter(Boolean).join(' · ')) : null,
-        el('span', 'score', el('b', 'scorenum', w.score == null ? '–' : `${w.score}%`), el('span', '', cat.manual ? 'Today' : 'Routine')),
+        el('span', 'score', el('b', 'scorenum', w.score == null ? '–' : `${w.score}%`), el('span', '', cat.manual ? 'Today' : 'Wellness')),
         el('span', `zoneword ${z}`, cat.manual ? MANUAL_WORD(w.score) : ZONE_WORD[z]),
         notes.length ? el('span', 'milestone', notes.join(' · ')) : null)),
     cat.manual ? null : el('div', 'meters',
       meter('Litter routine', w.parts.litter, `${cat.last24} vs ${cat.perDay.toFixed(1)} usual`),
       meter('Weight', w.parts.weight, cat.weightNow ? `${cat.weightNow.toFixed(1)} lb · ${trendWord(cat)}` : 'no weigh-ins yet'),
-      meter('Hydration', w.parts.hydration, m.water ? 'shared fountain' : 'no fountain data'),
-      el('p', 'provenance', `From the Litter-Robot${m.water ? ' and the shared fountain' : ''}${cat.visits.some((v) => v.guess && m.now - v.when < 7 * DAY) ? '. Some visits this week were matched to him by weight alone' : ''}.`.replace(' to him ', ` to ${P(cat).him} `))),
+      meter('Hydration', w.parts.hydration, m.water ? 'shared fountain' : 'no fountain data')),
     cat.manual
       ? stats([
         ['Logged today', cat.logs.filter((e) => isoDay(e.when) === isoDay(m.now)).length, 'entries'],
@@ -1021,14 +953,14 @@ function catCard(cat, m) {
       el('span', 'happy-title', g.happy ? `${cat.name} is a Happy Cat today` : 'Happy Cat goals'),
       cat.streak ? el('span', 'streak', `${plural(cat.streak, 'day')} streak`) : el('span', 'streak dim', `${cat.happyWeek}/7 this week`)),
     el('div', 'goals',
-      goal('Play', g.play >= PLAY_GOAL, `${Math.min(g.play, PLAY_GOAL)}/${PLAY_GOAL} min`),
-      goal('Connection', g.bond, g.bond ? 'done' : 'cuddle or brush'),
-      cat.manual ? goal('Litter check', g.well, g.well ? 'looked normal' : 'quick look') : goal('Routine', g.well, cat.wellness.score == null ? 'not enough data' : `on track: ${cat.wellness.score}%`)),
+      goal('Zoomies', g.play >= PLAY_GOAL, `${Math.min(g.play, PLAY_GOAL)}/${PLAY_GOAL} min play`),
+      goal('Snuggles', g.bond, g.bond ? 'done' : 'cuddle or brush'),
+      cat.manual ? goal('Litter check', g.well, g.well ? 'looked normal' : 'quick look') : goal('Feeling good', g.well, cat.wellness.score == null ? 'wellness –' : `wellness ${cat.wellness.score}%`)),
     cat.treatsToday ? el('p', 'treatnote', `${plural(cat.treatsToday, 'treat')} today${cat.treatsToday > 5 ? `. That is plenty: treats should stay under about a tenth of ${P(cat).his} food` : ''}`) : null,
     el('div', 'quicklog',
       (() => { const b = button('mini play-btn', '', () => openPlay(cat.id)); b.append(icon('play'), 'Play mode'); return b; })(),
-      button('mini', '+ Play', () => openLog(cat.id, 'play')),
-      button('mini', '+ Cuddles', () => openLog(cat.id, 'cuddle')),
+      button('mini', '+ Zoomies', () => openLog(cat.id, 'play')),
+      button('mini', '+ Snuggles', () => openLog(cat.id, 'cuddle')),
       button('mini', '+ Treat', () => openLog(cat.id, 'treat')),
       cat.manual ? button('mini', '+ Litter check', () => openLog(cat.id, 'litter')) : null,
       cat.manual ? button('mini', '+ Weigh-in', () => openLog(cat.id, 'weigh')) : null,
@@ -1062,20 +994,6 @@ function tile(label, value, sub, warn) {
 }
 
 function renderToday(m) {
-  $('reads').replaceChildren(...m.cats.map((cat) => {
-    const r = dailyRead(cat, m);
-    return el('article', 'read', avatar(cat, 'sm'), el('div', '', el('b', '', cat.name), ...r.lines.map((t) => el('p', '', t)),
-      r.watch ? el('span', 'watch', 'Worth a look') : null, r.watch ? el('p', '', r.watch + '.') : null,
-      el('p', 'source', r.source + '.')));
-  }), ...(data.feeding && m.water ? [el('article', 'read household', el('div', '', el('b', '', 'Household'),
-    el('p', '', `${plural(new Set((data.feeding.meals || []).filter((x) => isoDay(new Date(x.t)) === isoDay(m.now)).map((x) => x.t.slice(0, 16))).size, 'meal')} served and ${m.water.todayMl} ml of water so far today${m.water.usual ? `, against a usual ${m.water.usual} ml a day` : ''}.`),
-    el('p', 'source', "From the feeders and fountain. They can't tell which cat ate or drank.")))] : []));
-  const step = nextStep(m);
-  $('nextStep').hidden = !step;
-  if (step) {
-    const act = button('link', step.action, step.go || (() => openLog(step.cat.id, step.kind)));
-    $('nextStep').replaceChildren(el('b', '', step.title), el('p', '', step.text), act);
-  }
   const note = data.ai;
   $('aiNote').hidden = !note?.text;
   if (note?.text) {
@@ -1249,7 +1167,7 @@ function renderTrends(m) {
         el('small', '', on ? `Unlocked ${dayName(fromDay(on)).replace(/^(Today|Yesterday)$/, (w) => w.toLowerCase())}` : ms.how));
     }));
     renderChonk(cat);
-    $('scoreTitle').textContent = cat.manual ? `${cat.name}'s Happy Cat days` : `${cat.name}'s routine`;
+    $('scoreTitle').textContent = cat.manual ? `${cat.name}'s Happy Cat days` : `${cat.name}'s wellness`;
     const scored = cat.history.filter((h) => h.score != null);
     $('scoreSummary').textContent = cat.manual
       ? `How much of each day's goals were met: ${PLAY_GOAL} minutes of play, snuggles, and a litter check. ${cat.happyWeek} Happy Cat ${cat.happyWeek === 1 ? 'day' : 'days'} this week.`
@@ -2178,7 +2096,6 @@ How to answer:
 - When the owner says something happened ("Wylie played 20 minutes", "gave them treats"), log it with log_activity and say what you logged. Set reminders with add_reminder when asked or when they agree to one. Do not log things they did not tell you about.
 - If the data is marked as sample data, say that the numbers are samples until their devices are connected.
 - Health records come from the owner's paperwork. Respect their certainty: say "exact date unknown", "unverified" or "owner report" where the record does, never fill in missing dates, results or diagnoses, and name the source when it matters. Clinic due dates belong to the reminder they came from.
-- Lead with each cat's day and one small, attainable next step. Say what you know and what is uncertain, and where it comes from (devices, the owner's log, records). Device numbers describe routines, not mood. Keep jokes for good days.
 - Do not use emoji.`,
     },
     { type: 'text', text: `Current data:\n${JSON.stringify(snapshot(m))}` },
