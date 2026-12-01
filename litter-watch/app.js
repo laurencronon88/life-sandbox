@@ -90,6 +90,64 @@ async function loadData() {
   if (!data) $('headline').textContent = 'Could not load any data';
 }
 
+// ---------- daily wellness score ----------
+// A plain summary of three signals, scored 0-100 like a recovery score:
+//   litter routine (40%): visits in the last 24 hours against the cat's usual,
+//     with one visit either way allowed, and zero after a day with no visit
+//   weight (40%): change against about a month earlier; 1% or less scores full, 5% scores zero
+//   hydration (20%): household water on the last full day against the week before,
+//     within 20% scores full, 60% off scores zero (the fountain can't tell cats apart)
+// Signals without enough data are left out and the rest re-weighted.
+const clamp = (x) => Math.min(1, Math.max(0, x));
+function scoreAt(cat, end, water) {
+  const seen = cat.visits.filter((v) => v.when <= end);
+  const usual = seen.filter((v) => v.when > end - 8 * DAY && v.when <= end - DAY).length / 7;
+  let litter = null;
+  if (usual >= 0.5) {
+    const last24 = seen.filter((v) => v.when > end - DAY).length;
+    litter = seen[0] && end - seen[0].when > DAY ? 0 : clamp(1 - Math.max(0, Math.abs(last24 - usual) - 1) / usual);
+  }
+  const sure = seen.filter((v) => !v.guess);
+  const recent = sure.filter((v) => v.when > end - 7 * DAY).map((v) => v.weight);
+  const before = sure.filter((v) => v.when > end - 35 * DAY && v.when <= end - 21 * DAY).map((v) => v.weight);
+  const weight = recent.length >= 3 && before.length >= 3
+    ? clamp(1 - Math.max(0, Math.abs(median(recent) / median(before) - 1) * 100 - 1) / 4) : null;
+  let hydration = null;
+  if (water) {
+    const full = water.days.filter((d) => d.date < isoDay(new Date(end)));
+    const latest = full[full.length - 1];
+    const prior = full.slice(-8, -1);
+    if (latest && prior.length >= 4) {
+      const avg = prior.reduce((s, d) => s + d.ml, 0) / prior.length;
+      if (avg > 0) hydration = clamp(1 - Math.max(0, Math.abs(latest.ml / avg - 1) - 0.2) / 0.4);
+    }
+  }
+  const parts = { litter, weight, hydration };
+  const weights = { litter: 0.4, weight: 0.4, hydration: 0.2 };
+  const used = Object.keys(parts).filter((k) => parts[k] != null);
+  if (!used.length) return { score: null, parts };
+  const total = used.reduce((s, k) => s + weights[k], 0);
+  return { score: Math.round((100 * used.reduce((s, k) => s + weights[k] * parts[k], 0)) / total), parts };
+}
+const zone = (score) => (score == null ? 'none' : score >= 67 ? 'green' : score >= 34 ? 'yellow' : 'red');
+const ZONE_WORD = { green: 'Thriving', yellow: 'Fair', red: 'Low', none: 'Not enough data' };
+
+function ring(score, size = 132) {
+  const stroke = Math.round(size * 0.085), r = (size - stroke) / 2, c = 2 * Math.PI * r;
+  const box = el('div', `ring ${zone(score)}`);
+  box.style.width = box.style.height = `${size}px`;
+  const art = svg('svg', { viewBox: `0 0 ${size} ${size}`, width: size, height: size, 'aria-hidden': 'true' });
+  art.append(svg('circle', { cx: size / 2, cy: size / 2, r, class: 'track', 'stroke-width': stroke, fill: 'none' }));
+  art.append(svg('circle', {
+    cx: size / 2, cy: size / 2, r, class: 'fill', 'stroke-width': stroke, fill: 'none', 'stroke-linecap': 'round',
+    'stroke-dasharray': `${(c * (score ?? 0)) / 100} ${c}`, transform: `rotate(-90 ${size / 2} ${size / 2})`,
+  }));
+  box.append(art, el('div', 'ring-label', el('span', 'ring-num', score == null ? '–' : `${score}%`), el('span', 'ring-cap', 'Wellness')));
+  box.setAttribute('role', 'img');
+  box.setAttribute('aria-label', score == null ? 'Wellness score not available yet' : `Wellness score ${score} percent`);
+  return box;
+}
+
 // ---------- model: everything the screens show, worked out once ----------
 function careItems() { return load(CARE_KEY, []); }
 
@@ -133,6 +191,7 @@ function model() {
       visits: mine,
       last: mine[0],
       today: mine.filter((v) => isoDay(v.when) === today).length,
+      last24: mine.filter((v) => now - v.when < DAY).length,
       perDay: mine.filter((v) => v.when >= midnight - 7 * DAY && v.when < midnight).length / 7,
       weightNow: recent.length ? median(recent) : cat.typical_weight,
       weightThisWeek: recent.length > 0,
@@ -169,6 +228,14 @@ function model() {
     add(null, `Water drunk ${water.change === 'up' ? 'jumped' : 'dropped'} to ${water.last.ml} ml ${when}, against a usual ${water.usual} ml`);
   }
 
+  for (const cat of cats) {
+    cat.wellness = scoreAt(cat, now, water);
+    cat.history = lastDays(now, 14).map((d) => {
+      const end = new Date(d); end.setHours(23, 59, 59, 999);
+      return { date: d, ...scoreAt(cat, Math.min(end, now), water) };
+    });
+  }
+
   const soon = isoDay(new Date(now.getTime() + 30 * DAY));
   const reminders = careItems().filter((x) => x.type === 'reminder').sort((a, b) => a.date.localeCompare(b.date));
   const care = { reminders, upcoming: reminders.filter((x) => x.date > today && x.date <= soon) };
@@ -191,7 +258,7 @@ function stats(rows) {
 function trendWord(cat) {
   if (cat.weightChange == null) return cat.weightThisWeek ? 'this week' : 'typical';
   const pct = Math.abs(cat.weightChange * 100);
-  return pct < 2 ? 'steady' : `${cat.weightChange < 0 ? '↓' : '↑'} ${pct.toFixed(0)}% / month`;
+  return pct < 2 ? 'steady' : `${cat.weightChange < 0 ? '↓' : '↑'} ${pct.toFixed(0)}%/mo`;
 }
 function weightSentence(cat) {
   if (!cat.weightNow) return 'Not enough weigh-ins yet.';
@@ -231,6 +298,7 @@ function renderHeader(m) {
       : genders.size === 1 && genders.has('female') ? 'The girls are' : 'Everyone is';
   const n = m.flags.length;
   $('headline').textContent = n ? `${plural(n, 'thing')} to check` : `${group} doing well`;
+  $('updated').title = '';
   $('updated').textContent = `Updated ${ago(new Date(data.updated))}`;
 
   const names = { whisker: 'Litter-Robot', petlibro: 'feeders and fountain' };
@@ -244,21 +312,32 @@ function renderHeader(m) {
     : `Out of date: ${late.join('; ')}.`);
 }
 
+function meter(label, value, detail) {
+  const row = el('div', 'meter', el('span', 'meter-k', label), el('span', 'meter-v', detail));
+  const bar = el('span', 'meter-bar', el('i'));
+  bar.firstChild.style.width = value == null ? '0' : `${Math.max(4, Math.round(value * 100))}%`;
+  bar.classList.add(value == null ? 'none' : zone(value * 100));
+  row.append(bar);
+  return row;
+}
 function catCard(cat, m) {
-  const ok = !cat.flags.length;
+  const w = cat.wellness;
   const card = el('article', 'catcard',
-    el('div', 'catcard-head', avatar(cat), el('span', 'catname', cat.name), el('span', `pill ${ok ? 'ok' : 'warn'}`, ok ? 'Doing well' : 'Worth a look')),
-    el('p', 'label', 'Last litter box visit'),
-    el('p', 'big', cat.last ? ago(cat.last.when, true) : 'No visits yet'),
+    el('div', 'catcard-head', avatar(cat), el('span', 'catname', cat.name), el('span', `zoneword ${zone(w.score)}`, ZONE_WORD[zone(w.score)])),
+    el('div', 'hero', ring(w.score), el('div', 'meters',
+      meter('Litter routine', w.parts.litter, `${cat.last24} in 24h · usual ${cat.perDay.toFixed(1)}`),
+      meter('Weight', w.parts.weight, cat.weightNow ? `${cat.weightNow.toFixed(1)} lb · ${trendWord(cat)}` : 'no weigh-ins yet'),
+      meter('Hydration', w.parts.hydration, m.water ? 'household' : 'no fountain data'),
+    )),
     stats([
+      ['Last visit', cat.last ? ago(cat.last.when, true) : '–', cat.last ? `${timeFmt.format(cat.last.when)}${cat.last.guess ? ' · best guess' : ''}` : ''],
       ['Visits today', cat.today, `usual ${cat.perDay.toFixed(1)}`],
       ['Weight', cat.weightNow ? `${cat.weightNow.toFixed(1)} lb` : '–', trendWord(cat)],
-      ['Last seen', cat.last ? timeFmt.format(cat.last.when) : '–', cat.last ? (cat.last.guess ? 'best guess' : dayName(cat.last.when)) : ''],
     ]),
   );
   card.style.setProperty('--cat', cat.color);
-  if (!ok) card.append(el('ul', 'catflags', ...cat.flags.map((f) => el('li', '', f.text))));
-  card.append(button('link', `See ${cat.name}'s trends →`, () => { view.cat = cat.id; go('trends'); }));
+  if (cat.flags.length) card.append(el('ul', 'catflags', ...cat.flags.map((f) => el('li', '', f.text))));
+  card.append(button('link', `${cat.name}'s trends →`, () => { view.cat = cat.id; go('trends'); }));
   return card;
 }
 
@@ -352,8 +431,8 @@ function lineChart(box, points, color) {
   box.replaceChildren(chart);
 }
 
-function bars(box, rows) {
-  const max = Math.max(1, ...rows.map((r) => r.parts.reduce((s, p) => s + p.n, 0)));
+function bars(box, rows, fixedMax) {
+  const max = fixedMax || Math.max(1, ...rows.map((r) => r.parts.reduce((s, p) => s + p.n, 0)));
   box.replaceChildren(...rows.map((r) => {
     const total = r.parts.reduce((s, p) => s + p.n, 0);
     const stack = el('div', 'stack');
@@ -380,6 +459,12 @@ function renderTrends(m) {
     const byDay = {};
     for (const v of cat.visits) if (!v.guess && m.now - v.when < 60 * DAY) (byDay[isoDay(v.when)] ||= []).push(v.weight);
     const points = Object.entries(byDay).map(([k, ws]) => ({ date: fromDay(k), w: median(ws) })).sort((a, b) => a.date - b.date);
+    $('scoreTitle').textContent = `${cat.name}'s wellness`;
+    const scored = cat.history.filter((h) => h.score != null);
+    $('scoreSummary').textContent = scored.length
+      ? `${cat.wellness.score ?? '–'}% today, ${Math.round(scored.reduce((s, h) => s + h.score, 0) / scored.length)}% average over two weeks.`
+      : 'Not enough data yet.';
+    bars($('scoreChart'), cat.history.map((h) => ({ label: shortDate(h.date), parts: [{ n: h.score ?? 0, color: `var(--${zone(h.score)})` }] })), 100);
     $('weightTitle').textContent = `${cat.name}'s weight`;
     $('weightSummary').textContent = weightSentence(cat);
     lineChart($('weightChart'), points, cat.color);

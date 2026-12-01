@@ -13,18 +13,31 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # Until the Whisker login is added, finish quietly instead of failing every 15 minutes.
+      - name: Check that the logins are set up
+        id: ready
+        env:
+          WHISKER_EMAIL: ${{ secrets.WHISKER_EMAIL }}
+        run: |
+          if [ -n "$WHISKER_EMAIL" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"
+          else echo "::notice::Add the WHISKER_EMAIL and WHISKER_PASSWORD secrets to start collecting (see litter-watch/README.md)."; fi
       - uses: actions/checkout@v4
+        if: steps.ready.outputs.ok == 'true'
       - uses: actions/setup-python@v5
+        if: steps.ready.outputs.ok == 'true'
         with:
           python-version: '3.13'
           cache: pip
           cache-dependency-path: litter-watch/collector/requirements.txt
       - run: pip install -r litter-watch/collector/requirements.txt
+        if: steps.ready.outputs.ok == 'true'
       - name: Fetch the current data
+        if: steps.ready.outputs.ok == 'true'
         env:
           REMOTE: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
         run: bash litter-watch/collector/data-branch.sh open "$REMOTE" "$RUNNER_TEMP/data"
       - name: Read the Litter-Robot, feeders and fountain
+        if: steps.ready.outputs.ok == 'true'
         id: collect
         continue-on-error: true
         env:
@@ -35,9 +48,10 @@ jobs:
           TIMEZONE: ${{ vars.TIMEZONE }}
         run: python litter-watch/collector/collect.py "$RUNNER_TEMP/data/visits.json"
       - name: Publish
+        if: steps.ready.outputs.ok == 'true'
         env:
           REMOTE: https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git
         run: bash litter-watch/collector/data-branch.sh save "$REMOTE" "$RUNNER_TEMP/data"
       - name: Report a failed service
-        if: steps.collect.outcome == 'failure'
+        if: steps.ready.outputs.ok == 'true' && steps.collect.outcome == 'failure'
         run: exit 1

@@ -1,23 +1,17 @@
 :root {
-  --bg: #f5f3ee; --card: #fffdf9; --ink: #22201c; --muted: #6f6858; --line: #e6e0d4; --soft: #efebe3;
-  --warn-bg: #fcefd0; --warn-ink: #6b4a00; --ok-bg: #e1f0e3; --ok-ink: #1f5a2b; --unknown: #a8a296;
-  --c0: #c2562f; --c1: #2f7f86; --c2: #7a5ea8; --c3: #9a6b12;
-  --water: #2f6fb0; --food: #5f8a3a;
-  --shadow: 0 1px 2px rgb(40 30 10 / 6%), 0 6px 18px rgb(40 30 10 / 5%);
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #161513; --card: #211f1c; --ink: #efeae0; --muted: #a69f90; --line: #35322d; --soft: #2a2824;
-    --warn-bg: #3b2f12; --warn-ink: #f3d98f; --ok-bg: #18301d; --ok-ink: #a6dcb0; --unknown: #6c675e;
-    --c0: #e58a66; --c1: #62b8bf; --c2: #ab93d6; --c3: #d9a548;
-    --water: #6fb0e8; --food: #98c070;
-    --shadow: none;
-  }
+  /* One dark theme, in the spirit of a fitness tracker. */
+  color-scheme: dark;
+  --bg: #0a0b0d; --card: #15171b; --ink: #f3f5f8; --muted: #8d95a3; --line: #262a31; --soft: #1e2126;
+  --warn-bg: #2e2408; --warn-ink: #ffd166; --ok-bg: #0f2a18; --ok-ink: #5ef08a; --unknown: #5b616c;
+  --c0: #ff7a45; --c1: #36d1c4; --c2: #a98bff; --c3: #ffc64d;
+  --water: #4aa8ff; --food: #8ee05b;
+  --green: #22e06b; --yellow: #ffd23f; --red: #ff4d5e; --none: #3a3f47;
+  --shadow: none;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 "SF Pro Display", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 button { font: inherit; color: inherit; }
 .app { max-width: 880px; margin: 0 auto; padding: calc(18px + env(safe-area-inset-top)) 16px calc(100px + env(safe-area-inset-bottom)); }
 .muted { color: var(--muted); }
@@ -27,7 +21,7 @@ p { margin: 4px 0; }
 /* header */
 .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .eyebrow { margin: 0; color: var(--muted); font-size: 15px; }
-h1 { margin: 2px 0 0; font-size: 27px; line-height: 1.2; letter-spacing: -0.02em; }
+h1 { margin: 2px 0 0; font-size: 28px; font-weight: 800; line-height: 1.2; letter-spacing: -0.02em; }
 .iconbtn { width: 42px; height: 42px; flex: none; border-radius: 50%; border: 1px solid var(--line); background: var(--card); display: grid; place-items: center; cursor: pointer; }
 .iconbtn svg { width: 20px; height: 20px; }
 .banner { background: var(--warn-bg); color: var(--warn-ink); border-radius: 12px; padding: 10px 14px; margin-top: 14px; font-size: 14px; }
@@ -154,3 +148,41 @@ button.row:hover { border-color: var(--muted); }
 #more { margin-top: 10px; }
 .spaced { margin-top: 10px; }
 @media (max-width: 520px) { .bars.compact b { visibility: hidden; } }
+
+/* fitness-tracker look */
+.tiny { font-size: 12px; margin-top: 10px; }
+.catcard { border-top: 0; border-radius: 22px; padding: 18px; background: linear-gradient(180deg, color-mix(in srgb, var(--cat) 9%, var(--card)) 0%, var(--card) 45%); }
+.zoneword { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+.zoneword.green { color: var(--green); } .zoneword.yellow { color: var(--yellow); }
+.zoneword.red { color: var(--red); } .zoneword.none { color: var(--muted); }
+.hero { display: flex; align-items: center; gap: 18px; margin-top: 16px; }
+.ring { position: relative; flex: none; }
+.ring svg { display: block; }
+.ring .track { stroke: var(--soft); }
+.ring .fill { transition: stroke-dasharray 0.8s ease; }
+.ring.green .fill { stroke: var(--green); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--green) 55%, transparent)); }
+.ring.yellow .fill { stroke: var(--yellow); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--yellow) 55%, transparent)); }
+.ring.red .fill { stroke: var(--red); filter: drop-shadow(0 0 6px color-mix(in srgb, var(--red) 55%, transparent)); }
+.ring-label { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; }
+.ring-num { font-size: 34px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.ring.green .ring-num { color: var(--green); } .ring.yellow .ring-num { color: var(--yellow); } .ring.red .ring-num { color: var(--red); }
+.ring-cap { margin-top: 4px; font-size: 10px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.meters { flex: 1; min-width: 0; display: grid; gap: 12px; }
+.meter { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; }
+.meter-k { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
+.meter-v { font-size: 12px; color: var(--muted); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.meter-bar { grid-column: 1 / -1; height: 6px; border-radius: 99px; background: var(--soft); overflow: hidden; }
+.meter-bar i { display: block; height: 100%; border-radius: 99px; }
+.meter-bar.green i { background: var(--green); } .meter-bar.yellow i { background: var(--yellow); } .meter-bar.red i { background: var(--red); }
+.stats dt, .tile .k, .label, .card .kind { text-transform: uppercase; letter-spacing: 0.08em; font-weight: 800; font-size: 10.5px; }
+.stats dd { font-size: 17px; }
+.tile, .row, .list, .panel, .card, .care, .seg button, .iconbtn, .secondary, .mini { border-color: var(--line); }
+.tile .v, .big { font-weight: 800; }
+.pill.ok { background: var(--ok-bg); }
+.primary { background: var(--green); border-color: var(--green); color: #04130a; }
+.seg button[aria-pressed="true"] { border-color: var(--green); box-shadow: inset 0 0 0 1px var(--green); }
+.tabs button[aria-current="page"] { color: var(--green); }
+.badge { background: var(--red); }
+.avatar { color: #0a0b0d; }
+@media (max-width: 380px) { .hero { gap: 12px; } }
+.ring svg { overflow: visible; }

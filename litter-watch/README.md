@@ -2,7 +2,7 @@
 
 A phone-first wellness app for the cats, built on their Litter-Robot 4, PETLIBRO feeders and PETLIBRO fountain. (The folder is still called `litter-watch`, so the link has not changed.)
 
-- **Today:** a card per cat that says "Doing well" or "Worth a look", time since the last litter box visit, visits against the usual, weight trend, household water and food, anything that needs attention, the last 24 hours and upcoming reminders.
+- **Today:** a card per cat with a daily wellness score ring, time since the last litter box visit, visits against the usual, weight trend, household water and food, anything that needs attention, the last 24 hours and upcoming reminders.
 - **Trends:** per-cat weight over two months, litter box visits per day, household water per day, and the full visit log.
 - **Care:** vet visits, vaccines, medications and reminders.
 - **Devices:** the Litter-Robot, feeders and fountain, with supply levels and recent meals.
@@ -19,6 +19,16 @@ Live page: https://laurencronon88.github.io/life-sandbox/litter-watch/
 4. The result is pushed to the `litter-watch-data` branch as `visits.json`, which the page reads. Until that branch exists, the page shows `data/sample.json` with a "Sample data" banner.
 
 Tapping a visit in the log changes whose it was. Corrections are stored in that browser only.
+
+## Wellness score
+
+Each cat gets a 0–100 score each day, coloured green (67 and up), yellow (34–66) or red (below 34):
+
+- **Litter routine, 40%:** visits in the last 24 hours against the cat's usual daily count, allowing one visit either way. A day with no visit scores zero.
+- **Weight, 40%:** this week's weight against about a month earlier. A change of 1% or less scores full; 5% scores zero.
+- **Hydration, 20%:** household water on the last full day against the week before. Within 20% scores full; 60% off scores zero. The fountain cannot tell cats apart, so both cats share this part.
+
+Parts without enough data are left out and the rest re-weighted. It summarises these signals; it is not a medical score.
 
 ## Health check
 
@@ -37,13 +47,12 @@ The page has a section for vet visits, vaccines, medications, notes and reminder
 
 ## Setup
 
-1. Merge this folder and the workflow into `main` (scheduled Actions only run from the default branch).
-2. In the repository's Settings → Secrets and variables → Actions, add the secrets `WHISKER_EMAIL` and `WHISKER_PASSWORD`.
-3. For the feeders and fountain, add `PETLIBRO_EMAIL` and `PETLIBRO_PASSWORD`. **Use a second PETLIBRO account**, not the one on your phone: PETLIBRO allows one sign-in per account, so the collector would log your phone out every 15 minutes. Create a second account with another email address, then share each device with it from the PETLIBRO app.
-4. On the Variables tab of the same page, add `TIMEZONE` (for example `America/Chicago`) so daily totals roll over at your midnight. Without it, US Eastern time is used.
-5. In the Actions tab, run "Litter Watch collector" once by hand and read its log. It prints one line per service, e.g. `Whisker: 1 robot(s), 2 cat(s), ...` and `PETLIBRO: 3 device(s), ...`.
+1. In the repository's Settings → Secrets and variables → Actions, add the secrets `WHISKER_EMAIL` and `WHISKER_PASSWORD`.
+2. For the feeders and fountain, add `PETLIBRO_EMAIL` and `PETLIBRO_PASSWORD`. **Use a second PETLIBRO account**, not the one on your phone: PETLIBRO allows one sign-in per account, so the collector would log your phone out every 15 minutes. Create a second account with another email address, then share each device with it from the PETLIBRO app.
+3. On the Variables tab of the same page, add `TIMEZONE` (for example `America/Chicago`) so daily totals roll over at your midnight. Without it, US Eastern time is used.
+4. In the Actions tab, run "Litter Watch collector" once by hand and read its log. It prints one line per service, e.g. `Whisker: 1 robot(s), 2 cat(s), ...` and `PETLIBRO: 3 device(s), ...`.
 
-Without the PETLIBRO secrets the page still works and simply leaves out the food and water section.
+Until the Whisker secrets are added, the scheduled job finishes straight away with a notice instead of failing, and the page shows sample data. Without the PETLIBRO secrets the page still works and simply leaves out the food and water section.
 
 ## Things to know
 

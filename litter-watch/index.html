@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
-<meta name="theme-color" content="#f5f3ee" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#161513" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#0a0b0d">
+<meta name="color-scheme" content="dark">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Cat Check-in">
 <title>Cat Check-in</title>
 <link rel="manifest" href="manifest.webmanifest">
@@ -64,6 +64,12 @@
 
     <section id="tab-trends" hidden>
       <div id="trendCats" class="seg" role="group" aria-label="Choose a cat"></div>
+      <article class="panel">
+        <h3 id="scoreTitle">Wellness</h3>
+        <p id="scoreSummary" class="summary"></p>
+        <div id="scoreChart" class="bars compact"></div>
+        <p class="muted tiny">The score combines litter routine (40%), weight steadiness (40%) and household water (20%). It is a summary of these signals, not a medical score.</p>
+      </article>
       <article class="panel">
         <h3 id="weightTitle">Weight</h3>
         <p id="weightSummary" class="summary"></p>
