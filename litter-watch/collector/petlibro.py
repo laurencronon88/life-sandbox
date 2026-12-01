@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import os
+import re
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -18,6 +19,36 @@ from attribution import KEEP_DAYS, iso, public_id
 BASE = "https://api.us.petlibro.com"
 APP = {"appId": 1, "appSn": "c35772530d1041699c87fe62348507a8"}
 PORTION_KEYS = ("actualGrainNum", "grainNum", "expectGrainNum")
+PLAN_TIME_KEYS = ("executionTime", "time", "feedTime", "planTime", "executeTime")
+CAMERA_KEYS = ("resolution", "videoRecordSwitch", "enableVideoRecord", "nightVision")
+
+
+def parse_plan(raw) -> list[dict]:
+    """Today's scheduled meals, from whatever shape the feeding plan comes back in."""
+    meals = []
+
+    def walk(node):
+        if isinstance(node, list):
+            for item in node:
+                walk(item)
+        elif isinstance(node, dict):
+            when = next((node[k] for k in PLAN_TIME_KEYS
+                         if isinstance(node.get(k), str) and re.match(r"^\d{1,2}:\d{2}", node[k])), None)
+            if when:
+                hours, minutes = when.split(":")[:2]
+                meal = {"time": f"{int(hours):02d}:{minutes[:2]}"}
+                portions = next((node[k] for k in PORTION_KEYS if isinstance(node.get(k), (int, float))), None)
+                if portions is not None:
+                    meal["portions"] = portions
+                if node.get("isSkipped") or node.get("skip") or node.get("skipped"):
+                    meal["skipped"] = True
+                meals.append(meal)
+            else:
+                for value in node.values():
+                    walk(value)
+
+    walk(raw)
+    return sorted({m["time"]: m for m in meals}.values(), key=lambda m: m["time"])
 
 
 class Client:
@@ -44,7 +75,7 @@ class Client:
         self.headers["token"] = data["token"]
 
 
-def describe(device: dict, real: dict, grain: dict) -> dict:
+def describe(device: dict, real: dict, grain: dict, plan=None) -> dict:
     """One feeder or fountain, reduced to what the dashboard shows."""
     name = device.get("name") or device.get("productName") or "PETLIBRO device"
     out = {
@@ -70,7 +101,12 @@ def describe(device: dict, real: dict, grain: dict) -> dict:
             food_ok=real.get("surplusGrain"),
             desiccant_days=real.get("remainingDesiccantDays"),
             battery=real.get("electricQuantity") if real.get("batteryState") else None,
+            camera=any(k in real for k in CAMERA_KEYS),
+            schedule=parse_plan(plan) if plan else [],
         )
+        bowls = grain.get("todayFeedingQuantities")
+        if isinstance(bowls, list) and len(bowls) >= 2 and all(isinstance(b, (int, float)) for b in bowls):
+            out["bowls_today"] = bowls
     return out
 
 
@@ -115,6 +151,18 @@ def merge_feeding(old: dict, devices: list[dict], meals: list[dict], now: dateti
     }
 
 
+def _field_names(node, out=None) -> list[str]:
+    out = set() if out is None else out
+    if isinstance(node, dict):
+        for key, value in node.items():
+            out.add(key)
+            _field_names(value, out)
+    elif isinstance(node, list):
+        for item in node:
+            _field_names(item, out)
+    return sorted(out)
+
+
 async def fetch(tz: str) -> tuple[list[dict], list[dict]]:
     now = datetime.now(timezone.utc)
     devices, meals, record_fields = [], [], set()
@@ -129,7 +177,15 @@ async def fetch(tz: str) -> tuple[list[dict], list[dict]]:
                 grain = await client.post("/device/data/grainStatus", ident) or {}
             except Exception:  # fountains have no food data
                 grain = {}
-            info = describe(device, real, grain)
+            plan = None
+            if "todayFeedingTimes" in grain or "surplusGrain" in real:
+                try:
+                    plan = await client.post("/device/feedingPlan/todayNew", ident)
+                except Exception:  # schedules are a nice-to-have
+                    plan = None
+            info = describe(device, real, grain, plan)
+            if plan and not info.get("schedule"):
+                print(f"PETLIBRO: feeding plan for {info['name']} not understood; fields: {_field_names(plan)}")
             devices.append(info)
             if info["kind"] == "feeder":
                 records = await client.post("/device/workRecord/list", {

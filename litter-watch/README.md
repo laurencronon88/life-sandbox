@@ -7,7 +7,7 @@ A phone-first wellness app for the cats, built on their Litter-Robot 4, PETLIBRO
 - **Care:** vet visits, vaccines, medications and reminders, and everything you have logged.
 - **Ask:** a conversation with Claude about the boys (see below).
 - **Log:** the green Log button records play (minutes), brushing, cuddles, treats, a hairball or vomit, not eating, or a note, for one cat or both. Two hairballs in a week, or not eating, show up under Worth a look.
-- **Devices:** the Litter-Robot, feeders and fountain, with supply levels and recent meals.
+- **Devices:** the Litter-Robot, feeders and fountain, with supply levels and recent meals. Feeder cards show today's feeding schedule (matched against the meals actually served), the next meal, portions per bowl on two-bowl feeders, and whether it is a camera feeder. Live video, photos, feeding now and schedule changes stay in the PETLIBRO app: PETLIBRO gives outside apps no camera access, and its feeding controls are unofficial and untested here.
 
 On a phone, open the page and choose Add to Home Screen (Safari's Share menu, or Chrome's menu) to get an app icon. The app refreshes when it is reopened and every 5 minutes while open; the data itself updates about every 15 minutes.
 
@@ -36,7 +36,7 @@ Logs, reminders and the API key live in each browser's storage, so they don't sy
 
 ## Photos
 
-The app icon (`icon-512.png`, `icon-180.png`) is made from both faces. `assets/walter-and-wylie.jpg` is the photo at the top of Today, and `assets/walter.jpg` and `assets/wylie.jpg` are the faces inside the rings. `PHOTOS` at the top of `app.js` matches photos to cats by first name. Birthdays and gotcha days come from the Whisker pet profiles when they are filled in.
+The app icon (`icon.svg`, with `icon-512.png` and `icon-180.png` for phones) is an abstract mark: two rings with cat ears, one for each boy. `assets/walter-and-wylie.jpg` is the photo at the top of Today, and `assets/walter.jpg` and `assets/wylie.jpg` are the faces inside the rings. `PHOTOS` at the top of `app.js` matches photos to cats by first name. Birthdays and gotcha days come from the Whisker pet profiles when they are filled in.
 
 ## Wellness score
 

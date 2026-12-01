@@ -305,3 +305,21 @@ body { background: radial-gradient(1200px 600px at 85% -10%, rgb(34 224 107 / 9%
 #suggestions { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
 #suggestions::-webkit-scrollbar { display: none; }
 #suggestions .chip { flex: none; }
+
+/* ---------- brand mark ---------- */
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand .mark { width: 34px; height: auto; flex: none; }
+
+/* ---------- feeders ---------- */
+.bowls { display: flex; gap: 8px; margin-top: 12px; }
+.bowl { flex: 1; display: grid; justify-items: center; padding: 8px; border-radius: 50%/40%; background: var(--soft); border: 1px solid var(--line); }
+.bowl b { font-size: 18px; } .bowl small { font-size: 11px; color: var(--muted); }
+.slots { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.slot { display: grid; padding: 6px 10px; border-radius: 12px; background: var(--soft); border: 1px solid var(--line); min-width: 76px; }
+.slot b { font-size: 14px; font-variant-numeric: tabular-nums; }
+.slot small { font-size: 11px; color: var(--muted); }
+.slot.served { opacity: 0.7; } .slot.served small:first-of-type { color: var(--green); }
+.slot.next { border-color: var(--food); box-shadow: inset 0 0 0 1px var(--food); }
+.slot.next small:first-of-type { color: var(--food); font-weight: 700; }
+.slot.skipped { opacity: 0.5; text-decoration: line-through; }
+.appnote { margin-top: 12px; }
