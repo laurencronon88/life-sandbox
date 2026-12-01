@@ -26,21 +26,18 @@ BOOT = """
   d.feeding.daily = Object.fromEntries(rows.map((row, i) => [day(new Date(Date.now() - (rows.length - 1 - i) * 864e5)), row]));
   d.note = true;
   window.LITTER_WATCH_PREVIEW = d;
-  try {
-    if (!localStorage.getItem('litter-watch-care')) {
-      const at = (n) => day(new Date(Date.now() + n * 864e5));
-      localStorage.setItem('litter-watch-care', JSON.stringify([
-        { id: 'p1', type: 'reminder', cat: 'all', text: 'Flea and tick treatment', date: at(3), repeat: 1 },
-        { id: 'p5', type: 'reminder', cat: d.cats[0].id, text: 'Nail trim', date: at(9) },
-        { id: 'p2', type: 'reminder', cat: d.cats[1].id, text: 'Annual checkup', date: at(40), repeat: 12 },
-        { id: 'p3', type: 'Vaccine', cat: d.cats[0].id, text: 'Rabies booster', date: at(-95) },
-        { id: 'p4', type: 'Vet visit', cat: d.cats[0].id, text: 'Dental cleaning, no extractions', date: at(-210) },
-      ]));
-    }
-    if (!localStorage.getItem('litter-watch-chonk')) {
-      localStorage.setItem('litter-watch-chonk', JSON.stringify(Object.fromEntries(d.cats.map((c) => [c.name, { bcs: 5, date: day(new Date(Date.now() - 3 * 864e5)), weight: c.weight, ideal: c.weight, vet: false }]))));
-    }
-  } catch { /* storage unavailable: the section just starts empty */ }
+  // Starting reminders and chonk checks for the demo; the app applies them only where nothing is saved yet.
+  const at = (n) => day(new Date(Date.now() + n * 864e5));
+  window.LITTER_WATCH_SEED = {
+    'litter-watch-care': [
+      { id: 'p1', type: 'reminder', cat: 'all', text: 'Flea and tick treatment', date: at(3), repeat: 1 },
+      { id: 'p5', type: 'reminder', cat: d.cats[0].id, name: d.cats[0].name, text: 'Nail trim', date: at(9) },
+      { id: 'p2', type: 'reminder', cat: d.cats[1].id, name: d.cats[1].name, text: 'Annual checkup', date: at(40), repeat: 12 },
+      { id: 'p3', type: 'Vaccine', cat: d.cats[0].id, name: d.cats[0].name, text: 'Rabies booster', date: at(-95) },
+      { id: 'p4', type: 'Vet visit', cat: d.cats[0].id, name: d.cats[0].name, text: 'Dental cleaning, no extractions', date: at(-210) },
+    ],
+    'litter-watch-chonk': Object.fromEntries(d.cats.map((c) => [c.name, { bcs: 5, date: at(-3), weight: c.weight, ideal: c.weight, vet: false }])),
+  };
 })();
 """ % sample.replace("</", "<\\/")
 

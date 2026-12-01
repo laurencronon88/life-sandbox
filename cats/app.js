@@ -701,10 +701,12 @@ function catCard(cat, m) {
   const lv = cat.level;
   const bar = el('span', 'lvbar', el('i'));
   bar.firstChild.style.width = `${Math.round(lv.progress * 100)}%`;
-  if (cat.chonk) {
-    const chip = button('chonkchip', '', () => { view.cat = cat.id; go('trends'); });
-    chip.style.setProperty('--tier', cat.chonk.tier.color);
-    chip.append(chonkCat(CHONK_TIERS.indexOf(cat.chonk.tier)), tierName(cat.chonk.tier, cat));
+  {
+    const tier = cat.chonk?.tier;
+    const chip = button('chonkchip', '', () => (tier ? (view.cat = cat.id, go('trends'), setTimeout(() => $('chonkTitle').scrollIntoView({ block: 'start', behavior: 'smooth' }), 60)) : openChonk(cat)));
+    chip.style.setProperty('--tier', tier ? tier.color : 'var(--muted)');
+    chip.append(chonkCat(tier ? CHONK_TIERS.indexOf(tier) : 1), tier ? tierName(tier, cat) : 'Chonk check?');
+    chip.title = tier ? 'See the Chonk Chart' : `Do ${cat.name}'s chonk check`;
     card.querySelector('.who').append(chip);
   }
   card.querySelector('.who').append(el('span', 'level', el('b', '', `Lv ${lv.n} · ${lv.title}`), bar,
@@ -1366,8 +1368,11 @@ function renderAsk(m) {
 
 // ---------- navigation and setup ----------
 function go(tab) {
-  if (location.hash !== `#${tab}`) location.hash = tab;
-  else { view.tab = tab; render(); }
+  // Switch directly, then mirror it in the address so Back and links work where allowed.
+  view.tab = TABS.includes(tab) ? tab : 'today';
+  render();
+  window.scrollTo(0, 0);
+  try { if (location.hash !== `#${view.tab}`) history.pushState(null, '', `#${view.tab}`); } catch { /* sandboxed viewer */ }
 }
 function syncTab() {
   const t = location.hash.slice(1);
@@ -1376,6 +1381,7 @@ function syncTab() {
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', syncTab);
+window.addEventListener('popstate', syncTab);
 document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => go(b.dataset.tab)));
 $('refresh').addEventListener('click', loadData);
 $('lockForm').addEventListener('submit', (e) => { e.preventDefault(); unlock(e.target.elements.password.value, e.target.elements.remember.checked); });
@@ -1468,6 +1474,9 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
   });
 })();
 
+for (const [key, value] of Object.entries(window.LITTER_WATCH_SEED || {})) {
+  if (load(key, null) == null) save(key, value);
+}
 view.tab = TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'today';
 loadData();
 setInterval(loadData, 5 * 60 * 1000);
