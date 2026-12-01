@@ -1,0 +1,51 @@
+:root {
+  --bg: #f6f4ef; --card: #fffdf9; --ink: #23201b; --muted: #766f63; --line: #e4dfd4;
+  --warn-bg: #fdf0d2; --warn-ink: #6d4c00; --unknown: #a8a296;
+  --c0: #c2562f; --c1: #2f7f86; --c2: #7a5ea8; --c3: #5f8a3a;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #171614; --card: #201f1c; --ink: #efeae0; --muted: #a39c8e; --line: #34322d;
+    --warn-bg: #3d3113; --warn-ink: #f3d98f; --unknown: #6c675e;
+    --c0: #e58a66; --c1: #62b8bf; --c2: #ab93d6; --c3: #98c070;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 860px; margin: 0 auto; padding: 24px 16px 64px; }
+header { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: flex-end; }
+h1 { margin: 0; font-size: 28px; letter-spacing: -0.02em; }
+h2 { font-size: 17px; margin: 36px 0 10px; }
+h2 .muted { font-weight: 400; font-size: 14px; margin-left: 6px; }
+p { margin: 4px 0; }
+.muted { color: var(--muted); }
+.small { font-size: 14px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 3px 11px; font-size: 13px; }
+.banner { background: var(--warn-bg); color: var(--warn-ink); border-radius: 10px; padding: 10px 14px; margin-top: 16px; font-size: 14px; }
+.cats { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 20px; }
+.cat { background: var(--card); border: 1px solid var(--line); border-top: 4px solid var(--cat); border-radius: 12px; padding: 16px; }
+.cat h3 { margin: 0; font-size: 18px; }
+.cat .ago { font-size: 30px; font-weight: 650; letter-spacing: -0.02em; margin: 6px 0 0; font-variant-numeric: tabular-nums; }
+.cat dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0 0; }
+.cat dt { font-size: 12px; color: var(--muted); }
+.cat dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.note { background: var(--warn-bg); color: var(--warn-ink); border-radius: 8px; padding: 6px 10px; font-size: 13px; margin-top: 12px; }
+.chart { display: flex; align-items: flex-end; gap: 4px; height: 150px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 10px 6px; }
+.day { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 3px; }
+.day .stack { width: 100%; max-width: 30px; display: flex; flex-direction: column-reverse; gap: 2px; }
+.day .stack i { display: block; border-radius: 3px; background: var(--cat); }
+.day b { font-size: 11px; font-weight: 600; }
+.day span { font-size: 10px; color: var(--muted); white-space: nowrap; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 8px; font-size: 13px; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--cat); margin-right: 6px; }
+.logday { margin: 18px 0 6px; font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.visit { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; font: inherit; color: inherit; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; margin-bottom: 5px; cursor: pointer; }
+.visit:hover { border-color: var(--muted); }
+.visit .time { width: 76px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.visit .who { flex: 1; font-weight: 600; }
+.visit .lbs { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 14px; }
+.tag { font-size: 11px; font-weight: 600; border-radius: 999px; padding: 2px 8px; background: var(--warn-bg); color: var(--warn-ink); margin-left: 8px; white-space: nowrap; }
+.tag.set { background: transparent; border: 1px solid var(--line); color: var(--muted); }
+#more { margin-top: 10px; font: inherit; background: none; color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; cursor: pointer; }
+@media (max-width: 520px) { .day:nth-child(odd) span { visibility: hidden; } }

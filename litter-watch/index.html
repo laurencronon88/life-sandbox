@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Litter Watch</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>Litter Watch</h1>
+      <p id="updated" class="muted">Loading…</p>
+    </div>
+    <div id="robot" class="chips"></div>
+  </header>
+  <p id="banner" class="banner" hidden></p>
+  <section id="cats" class="cats" aria-label="Cats"></section>
+  <section>
+    <h2>Visits per day <span class="muted">last 14 days</span></h2>
+    <div id="chart" class="chart"></div>
+    <div id="legend" class="legend"></div>
+  </section>
+  <section>
+    <h2>Visit log</h2>
+    <p class="muted small">“Best guess” means the weight fits more than one cat. Tap a visit to change whose it was; your corrections are kept in this browser.</p>
+    <div id="log"></div>
+    <button id="more" hidden>Show earlier visits</button>
+  </section>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
