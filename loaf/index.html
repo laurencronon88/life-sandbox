@@ -26,7 +26,7 @@
   <form id="lockForm" class="lock-card">
     <svg class="lock-mark" viewBox="60 140 392 290" aria-hidden="true"><circle cx="330" cy="300" r="92" fill="none" stroke="#f3d9b1" stroke-width="28"/><path d="M276.1,223.0 L259.6,167.6 L308.9,208.4 Z" fill="#f3d9b1" stroke="#f3d9b1" stroke-width="10" stroke-linejoin="round"/><path d="M351.1,208.4 L400.4,167.6 L383.9,223.0 Z" fill="#f3d9b1" stroke="#f3d9b1" stroke-width="10" stroke-linejoin="round"/><circle cx="182" cy="300" r="92" fill="none" stroke="#22e06b" stroke-width="28"/><path d="M128.1,223.0 L111.6,167.6 L160.9,208.4 Z" fill="#22e06b" stroke="#22e06b" stroke-width="10" stroke-linejoin="round"/><path d="M203.1,208.4 L252.4,167.6 L235.9,223.0 Z" fill="#22e06b" stroke="#22e06b" stroke-width="10" stroke-linejoin="round"/></svg>
     <h1>Welcome back</h1>
-    <p class="muted">Enter the password to see how the boys are doing.</p>
+    <p class="muted">Enter the password to see how they are doing.</p>
     <input name="password" type="password" autocomplete="current-password" required placeholder="Password" aria-label="Password">
     <label class="remember"><input name="remember" type="checkbox" checked> Remember on this device</label>
     <button class="primary">Unlock</button>
@@ -34,6 +34,27 @@
   </form>
 </div>
 <div id="celebrate" class="celebrate" hidden role="status" aria-live="polite"></div>
+<div id="onboard" class="onboard" hidden>
+  <div class="onboard-card">
+    <svg class="ob-mark" viewBox="60 140 392 290" aria-hidden="true"><circle cx="330" cy="300" r="92" fill="none" stroke="#f3d9b1" stroke-width="28"/><path d="M276.1,223.0 L259.6,167.6 L308.9,208.4 Z" fill="#f3d9b1" stroke="#f3d9b1" stroke-width="10" stroke-linejoin="round"/><path d="M351.1,208.4 L400.4,167.6 L383.9,223.0 Z" fill="#f3d9b1" stroke="#f3d9b1" stroke-width="10" stroke-linejoin="round"/><circle cx="182" cy="300" r="92" fill="none" stroke="#22e06b" stroke-width="28"/><path d="M128.1,223.0 L111.6,167.6 L160.9,208.4 Z" fill="#22e06b" stroke="#22e06b" stroke-width="10" stroke-linejoin="round"/><path d="M203.1,208.4 L252.4,167.6 L235.9,223.0 Z" fill="#22e06b" stroke="#22e06b" stroke-width="10" stroke-linejoin="round"/></svg>
+    <h1 id="obTitle">Welcome to Loaf</h1>
+    <p class="muted">A gentle daily check-in for your cats: play, snuggles, weigh-ins, vet records and a little celebration when they are Happy Cats. Everything stays on this phone.</p>
+    <div id="obCats" class="ob-cats"></div>
+    <form id="obForm" class="ob-form">
+      <label class="ob-photo"><input type="file" name="photo" accept="image/*" hidden><span id="obPhotoPreview" class="ob-preview">+</span><small>Photo</small></label>
+      <div class="ob-fields">
+        <label class="field">Name <input name="name" maxlength="40" autocomplete="off" placeholder="e.g. Mochi"></label>
+        <div class="chips ob-gender" role="radiogroup" aria-label="Boy or girl">
+          <label class="chip radio"><input type="radio" name="gender" value="male"> Boy</label>
+          <label class="chip radio"><input type="radio" name="gender" value="female"> Girl</label>
+        </div>
+        <label class="field">Birthday, if you know it <input name="birthday" type="date"></label>
+        <button class="secondary">Add another cat</button>
+      </div>
+    </form>
+    <button type="button" id="obDone" class="primary ob-done" disabled>Add a cat to start</button>
+  </div>
+</div>
 <div class="app">
   <header class="top">
     <div>
@@ -141,7 +162,7 @@
       <div id="careCats" class="seg" role="group" aria-label="Choose a cat"></div>
       <article id="profileCard" class="panel profile"></article>
       <article id="healthEmpty" class="panel" hidden>
-        <h3>Bring in his paperwork</h3>
+        <h3>Bring in the paperwork</h3>
         <p class="summary">Import a health records file, or add records one at a time. Records stay on this device and are never published.</p>
         <button type="button" id="healthImport" class="primary">Import records file</button>
       </article>
@@ -184,7 +205,7 @@
 
     <section id="tab-ask" hidden>
       <div id="askSetup" class="panel">
-        <h3>Talk to Claude about the boys</h3>
+        <h3 id="askTitle">Talk to Claude about your cats</h3>
         <p class="summary">Claude reads their litter box, weight, food and water data and your log. Ask what's going on, get ideas for play and care, or just tell it what happened ("Walter played 15 minutes") and it logs it for you. It is not a vet, and will tell you when to call one.</p>
         <p class="muted small">This uses your own Anthropic API key, billed to your Anthropic account (get one at console.anthropic.com). The key is kept on this device only and sent only to Anthropic.</p>
         <form id="keyForm" class="care">
@@ -197,7 +218,7 @@
         <div id="chatLog" class="chatlog" aria-live="polite"></div>
         <div id="suggestions" class="chips"></div>
         <form id="chatForm" class="chatform">
-          <input name="q" autocomplete="off" required placeholder="Ask about the boys, or tell Claude what happened…">
+          <input name="q" autocomplete="off" required placeholder="Ask a question, or tell Claude what happened…">
           <button class="primary">Send</button>
         </form>
         <p class="careTools">
@@ -208,15 +229,21 @@
     </section>
 
     <section id="tab-devices" hidden>
+      <article id="catsPanel" class="panel" hidden>
+        <h3>Your cats</h3>
+        <div id="catsList" class="list spaced"></div>
+        <p class="careTools"><button type="button" id="editCats" class="secondary">Add or remove cats</button> <button type="button" id="startOver" class="secondary">Start over</button></p>
+        <p class="muted small">Smart litter boxes, feeders and fountains can connect in the full version of Loaf. For now, log weigh-ins and litter checks by hand: they count toward the Happy Cat goals and the Chonk Chart.</p>
+      </article>
       <article id="connect" class="panel" hidden>
-        <h3>Connect the boys' devices</h3>
+        <h3>Connect your devices</h3>
         <p class="summary">Until this is done the app shows sample numbers. It takes about five minutes, once, from a computer.</p>
         <ol class="steps">
           <li>Open the repository's <a href="https://github.com/laurencronon88/life-sandbox/settings/secrets/actions" target="_blank" rel="noopener">Actions secrets page</a> and choose <b>New repository secret</b>.</li>
           <li>Add <code>WHISKER_EMAIL</code> and <code>WHISKER_PASSWORD</code>: the login for the Whisker app (Litter-Robot).</li>
           <li>Optional: add <code>PETLIBRO_EMAIL</code> and <code>PETLIBRO_PASSWORD</code> for the feeders and fountain. Use a second PETLIBRO account with the devices shared to it, or your phone gets logged out.</li>
           <li>Optional: add <code>ANTHROPIC_API_KEY</code> for Claude's daily note.</li>
-          <li>Add <code>DATA_PASSWORD</code>, a password of your choice (required). The boys' data is only ever published encrypted, and the app asks for this password once per device.</li>
+          <li>Add <code>DATA_PASSWORD</code>, a password of your choice (required). Your cats' data is only ever published encrypted, and the app asks for this password once per device.</li>
           <li>On the <b>Variables</b> tab, add <code>TIMEZONE</code>, for example <code>America/Chicago</code>.</li>
           <li>Open <a href="https://github.com/laurencronon88/life-sandbox/actions/workflows/loaf-collect.yml" target="_blank" rel="noopener">the collector</a>, choose <b>Run workflow</b>, and wait a minute.</li>
         </ol>
@@ -268,7 +295,7 @@
       <div id="playToys" class="play-toys" role="group" aria-label="Toy"></div>
     </div>
     <div class="play-bottom">
-      <p class="play-hint">Lay the phone flat on the floor and let the boys pounce.</p>
+      <p class="play-hint">Lay the phone flat on the floor and let them pounce.</p>
       <div class="play-actions">
         <button type="button" id="playQuit" class="secondary">Cancel</button>
         <button type="button" id="playDone" class="primary">Done, log it</button>
@@ -296,7 +323,6 @@
         <label class="check wide"><input name="historical" type="checkbox"> Historical (kept for the record)</label>
         <label class="field">Source <input name="srcLabel" maxlength="160" placeholder="e.g. Clinic invoice"></label>
         <label class="field">Source date <input name="srcDate" type="date"></label>
-        <label class="field wide">Source link (private) <input name="srcUrl" type="url" maxlength="600"></label>
       </div>
       <p id="recordMsg" class="sheet-msg" role="alert"></p>
       <div class="sheet-actions">
