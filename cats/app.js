@@ -211,6 +211,46 @@ function scoreAt(cat, end, water) {
 const zone = (score) => (score == null ? 'none' : score >= 67 ? 'green' : score >= 34 ? 'yellow' : 'red');
 const ZONE_WORD = { green: 'Thriving', yellow: 'Fair', red: 'Low', none: 'Not enough data' };
 
+// ---------- little interactions ----------
+const introduced = new Set(); // cats whose ring and score have already animated in
+const BOOP_KEY = 'litter-watch-boops'; // { [day]: { [cat name]: count } }
+const boopsToday = (cat) => (load(BOOP_KEY, {})[isoDay(new Date())] || {})[cat.name] || 0;
+const boopText = (n, cat) => (n ? `💕 ${plural(n, 'boop')} today` : `Tap ${cat.name}'s face to boop him`);
+function boop(cat, box) {
+  const all = load(BOOP_KEY, {});
+  const today = isoDay(new Date());
+  const day = (all[today] ||= {});
+  day[cat.name] = (day[cat.name] || 0) + 1;
+  const oldest = isoDay(new Date(Date.now() - 30 * DAY));
+  for (const k of Object.keys(all)) if (k < oldest) delete all[k];
+  save(BOOP_KEY, all);
+  try { navigator.vibrate?.(25); } catch { /* not supported */ }
+  box.classList.remove('booped');
+  void box.offsetWidth; // restart the wiggle
+  box.classList.add('booped');
+  for (let i = 0; i < 6; i++) {
+    const heart = el('i', 'heart', ['💚', '🧡', '💕', '✨'][i % 4]);
+    heart.style.left = `${25 + Math.random() * 50}%`;
+    heart.style.animationDelay = `${i * 0.07}s`;
+    heart.style.setProperty('--drift', `${Math.round((Math.random() - 0.5) * 70)}px`);
+    box.append(heart);
+    setTimeout(() => heart.remove(), 1600);
+  }
+  const counter = box.closest('.catcard')?.querySelector('.boops');
+  if (counter) counter.textContent = boopText(day[cat.name], cat);
+}
+function countUp(node, to, suffix = '') {
+  splashGone.then(() => {
+    const start = performance.now();
+    const step = (now) => {
+      const t = Math.min(1, (now - start) / 900);
+      node.textContent = `${Math.round(to * (1 - (1 - t) ** 3))}${suffix}`;
+      if (t < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+}
+
 function ring(score, cat, size = 128) {
   // The wellness ring drawn around the cat's own face.
   const stroke = Math.round(size * 0.075), r = (size - stroke) / 2, c = 2 * Math.PI * r;
@@ -218,16 +258,31 @@ function ring(score, cat, size = 128) {
   box.style.width = box.style.height = `${size}px`;
   const art = svg('svg', { viewBox: `0 0 ${size} ${size}`, width: size, height: size, 'aria-hidden': 'true' });
   art.append(svg('circle', { cx: size / 2, cy: size / 2, r, class: 'track', 'stroke-width': stroke, fill: 'none' }));
-  art.append(svg('circle', {
+  const fill = svg('circle', {
     cx: size / 2, cy: size / 2, r, class: 'fill', 'stroke-width': stroke, fill: 'none', 'stroke-linecap': 'round',
-    'stroke-dasharray': `${(c * (score ?? 0)) / 100} ${c}`, transform: `rotate(-90 ${size / 2} ${size / 2})`,
-  }));
+    transform: `rotate(-90 ${size / 2} ${size / 2})`,
+  });
+  const final = `${(c * (score ?? 0)) / 100} ${c}`;
+  if (introduced.has(cat.id)) fill.style.strokeDasharray = final;
+  else {
+    // First time this card appears: the ring fills up once the splash is gone.
+    fill.style.strokeDasharray = `0 ${c}`;
+    splashGone.then(() => requestAnimationFrame(() => requestAnimationFrame(() => { fill.style.strokeDasharray = final; })));
+  }
+  art.append(fill);
+  art.setAttribute('role', 'img');
+  art.setAttribute('aria-label', score == null ? `${cat.name}: wellness score not available yet` : `${cat.name}: wellness score ${score} percent`);
+  art.removeAttribute('aria-hidden');
   const face = avatar(cat, 'face');
   const inner = size - stroke * 2 - 10;
   face.style.width = face.style.height = `${inner}px`;
+  face.removeAttribute('aria-hidden');
+  face.setAttribute('role', 'button');
+  face.setAttribute('tabindex', '0');
+  face.setAttribute('aria-label', `Boop ${cat.name}`);
+  face.addEventListener('click', () => boop(cat, box));
+  face.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); boop(cat, box); } });
   box.append(art, face);
-  box.setAttribute('role', 'img');
-  box.setAttribute('aria-label', score == null ? `${cat.name}: wellness score not available yet` : `${cat.name}: wellness score ${score} percent`);
   return box;
 }
 
@@ -682,7 +737,7 @@ function catCard(cat, m) {
     el('div', 'catcard-head', ring(w.score, cat),
       el('div', 'who',
         el('span', 'catname', cat.name),
-        el('span', 'score', el('b', '', w.score == null ? '–' : `${w.score}%`), el('span', '', 'Wellness')),
+        el('span', 'score', el('b', 'scorenum', w.score == null ? '–' : `${w.score}%`), el('span', '', 'Wellness')),
         el('span', `zoneword ${z}`, ZONE_WORD[z]),
         notes.length ? el('span', 'milestone', notes.join(' · ')) : null)),
     el('div', 'meters',
@@ -696,6 +751,11 @@ function catCard(cat, m) {
     ]),
   );
   card.style.setProperty('--cat', cat.color);
+  if (!introduced.has(cat.id) && w.score != null) {
+    const num = card.querySelector('.scorenum');
+    num.textContent = '0%';
+    countUp(num, w.score, '%');
+  }
   const g = cat.goals;
   const goal = (label, done, text) => el('span', `goal${done ? ' done' : ''}`, el('i', '', done ? '✓' : ''), el('span', '', label), el('small', '', text));
   const lv = cat.level;
@@ -721,12 +781,15 @@ function catCard(cat, m) {
       goal('Feeling good', g.well, cat.wellness.score == null ? 'wellness –' : `wellness ${cat.wellness.score}%`)),
     cat.treatsToday ? el('p', 'treatnote', `${plural(cat.treatsToday, 'treat')} today${cat.treatsToday > 5 ? '. That is plenty: treats should stay under about a tenth of his food' : ''}`) : null,
     el('div', 'quicklog',
+      button('mini play-btn', '▶ Play mode', () => openPlay(cat.id)),
       button('mini', '+ Zoomies', () => openLog(cat.id, 'play')),
       button('mini', '+ Snuggles', () => openLog(cat.id, 'cuddle')),
       button('mini', '+ Treat', () => openLog(cat.id, 'treat')),
       button('mini', '+ More', () => openLog(cat.id)))));
+  card.querySelector('.who').append(el('span', 'boops', boopText(boopsToday(cat), cat)));
   if (cat.flags.length) card.append(el('ul', 'catflags', ...cat.flags.map((f) => el('li', '', f.text))));
   card.append(button('link', `${cat.name}'s trends →`, () => { view.cat = cat.id; go('trends'); }));
+  introduced.add(cat.id);
   return card;
 }
 
@@ -835,6 +898,29 @@ function lineChart(box, points, color) {
     t.textContent = monthDay.format(p.date);
     chart.append(t);
   }
+  // Drag or hover to read any day's weight.
+  const cursor = svg('g', { class: 'scrub', visibility: 'hidden' });
+  const vline = svg('line', { y1: T, y2: H - B, class: 'scrub-line' });
+  const dot = svg('circle', { r: 5.5, fill: 'currentColor', class: 'scrub-dot' });
+  const tag = svg('text', { y: T + 12, class: 'scrub-text' });
+  cursor.append(vline, dot, tag);
+  chart.append(cursor);
+  chart.style.touchAction = 'pan-y';
+  const show = (e) => {
+    const rect = chart.getBoundingClientRect();
+    const px = ((e.clientX - rect.left) / rect.width) * W;
+    const p = points.reduce((best, q) => (Math.abs(x(q.date) - px) < Math.abs(x(best.date) - px) ? q : best));
+    const cx = x(p.date);
+    vline.setAttribute('x1', cx); vline.setAttribute('x2', cx);
+    dot.setAttribute('cx', cx); dot.setAttribute('cy', y(p.w));
+    tag.textContent = `${monthDay.format(p.date)} · ${p.w.toFixed(1)} lb`;
+    tag.setAttribute('x', cx > W / 2 ? cx - 8 : cx + 8);
+    tag.setAttribute('text-anchor', cx > W / 2 ? 'end' : 'start');
+    cursor.setAttribute('visibility', 'visible');
+  };
+  chart.addEventListener('pointerdown', show);
+  chart.addEventListener('pointermove', (e) => { if (e.pointerType === 'mouse' || e.buttons) show(e); });
+  chart.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') cursor.setAttribute('visibility', 'hidden'); });
   box.replaceChildren(chart);
 }
 
@@ -850,7 +936,17 @@ function bars(box, rows, fixedMax) {
       i.style.background = p.color;
       stack.append(i);
     }
-    return el('div', 'day', el('b', '', total || ''), stack, el('span', '', r.label));
+    const col = el('div', 'day', el('b', '', total || ''), stack, el('span', '', r.label));
+    col.dataset.tip = r.tip || `${r.label}: ${total}`;
+    col.tabIndex = 0;
+    const pick = () => {
+      const was = col.classList.contains('active');
+      box.querySelectorAll('.day.active').forEach((d) => d.classList.remove('active'));
+      if (!was) col.classList.add('active');
+    };
+    col.addEventListener('click', pick);
+    col.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+    return col;
   }));
 }
 
@@ -881,7 +977,7 @@ function renderTrends(m) {
     $('scoreSummary').textContent = scored.length
       ? `${cat.wellness.score ?? '–'}% today, ${Math.round(scored.reduce((s, h) => s + h.score, 0) / scored.length)}% average over two weeks.`
       : 'Not enough data yet.';
-    bars($('scoreChart'), cat.history.map((h) => ({ label: shortDate(h.date), parts: [{ n: h.score ?? 0, color: `var(--${zone(h.score)})` }] })), 100);
+    bars($('scoreChart'), cat.history.map((h) => ({ label: shortDate(h.date), tip: `${monthDay.format(h.date)}: ${h.score == null ? 'no score' : `${h.score}%`}`, parts: [{ n: h.score ?? 0, color: `var(--${zone(h.score)})` }] })), 100);
     $('weightTitle').textContent = `${cat.name}'s weight`;
     $('weightSummary').textContent = weightSentence(cat);
     lineChart($('weightChart'), points, cat.color);
@@ -890,13 +986,14 @@ function renderTrends(m) {
     $('visitSummary').textContent = `About ${cat.perDay.toFixed(1)} a day over the past week. Lighter bars are best guesses.`;
     bars($('visitChart'), lastDays(m.now, 14).map((d) => {
       const on = cat.visits.filter((v) => isoDay(v.when) === isoDay(d));
-      return { label: shortDate(d), parts: [{ n: on.filter((v) => !v.guess).length, color: cat.color }, { n: on.filter((v) => v.guess).length, color: cat.color, faded: true }] };
+      const guesses = on.filter((v) => v.guess).length;
+      return { label: shortDate(d), tip: `${monthDay.format(d)}: ${plural(on.length, 'visit')}${guesses ? ` (${guesses} best guess)` : ''}`, parts: [{ n: on.length - guesses, color: cat.color }, { n: guesses, color: cat.color, faded: true }] };
     }));
   }
   $('waterPanel').hidden = !m.water;
   if (m.water) {
     $('waterSummary').textContent = `${m.water.usual ? `Usually about ${m.water.usual} ml a day. ` : ''}This is the whole household: the fountain can't tell which cat drank.`;
-    bars($('waterChart'), m.water.days.slice(-14).map((r) => ({ label: shortDate(fromDay(r.date)), parts: [{ n: r.ml, color: 'var(--water)' }] })));
+    bars($('waterChart'), m.water.days.slice(-14).map((r) => ({ label: shortDate(fromDay(r.date)), tip: `${monthDay.format(fromDay(r.date))}: ${r.ml} ml`, parts: [{ n: r.ml, color: 'var(--water)' }] })));
   }
   renderLog(m);
 }
@@ -1087,6 +1184,110 @@ function renderDevices() {
       el('span', 'what', deviceName[meal.device] || 'Feeder', meal.cat ? el('span', 'detail', meal.cat) : null),
       el('span', 'n', meal.portions != null ? plural(meal.portions, 'portion') : ''));
   }) : [el('p', 'empty', 'No meals recorded yet.')]));
+}
+
+// ---------- Play mode: a chase game on the screen that logs the Zoomies ----------
+const TOYS = { mouse: '🐭', bug: '🐞', fish: '🐟', feather: '🪶' };
+const play = { cat: 'all', toy: 'mouse', start: 0, catches: 0, raf: 0, x: 0, y: 0, tx: 0, ty: 0, speed: 0, pauseUntil: 0, angle: 0, wake: null, audio: null, shownSecond: -1 };
+function sizeCanvas() {
+  const cv = $('playCanvas');
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+  return dpr;
+}
+function newTarget(fleeing) {
+  const cv = $('playCanvas');
+  const pad = 80 * (cv.width / innerWidth);
+  const far = fleeing || Math.random() < 0.35;
+  const reach = far ? 1 : 0.3;
+  play.tx = Math.min(cv.width - pad, Math.max(pad, play.x + (Math.random() - 0.5) * cv.width * reach * 1.6));
+  play.ty = Math.min(cv.height - pad, Math.max(pad * 1.6, play.y + (Math.random() - 0.5) * cv.height * reach * 1.6));
+  play.speed = (fleeing ? 22 : far ? 11 : 5) * (cv.width / innerWidth);
+}
+function squeak() {
+  try {
+    play.audio ||= new (window.AudioContext || window.webkitAudioContext)();
+    const ctx = play.audio, osc = ctx.createOscillator(), gain = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(1500, ctx.currentTime);
+    osc.frequency.exponentialRampToValueAtTime(2600, ctx.currentTime + 0.07);
+    gain.gain.setValueAtTime(0.08, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.12);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(); osc.stop(ctx.currentTime + 0.13);
+  } catch { /* no sound */ }
+}
+function playFrame(now) {
+  const cv = $('playCanvas'), ctx = cv.getContext('2d');
+  const scale = cv.width / innerWidth;
+  if (now > play.pauseUntil) {
+    const dx = play.tx - play.x, dy = play.ty - play.y, dist = Math.hypot(dx, dy);
+    if (dist < play.speed) {
+      // Stop-and-go, the way prey moves: sometimes freeze, then dart.
+      if (Math.random() < 0.45) play.pauseUntil = now + 300 + Math.random() * 1300;
+      newTarget(false);
+    } else {
+      play.x += (dx / dist) * play.speed;
+      play.y += (dy / dist) * play.speed;
+      play.angle = Math.atan2(dy, dx);
+    }
+  }
+  const wiggle = now < play.pauseUntil ? Math.sin(now / 60) * 0.12 : Math.sin(now / 45) * 0.25;
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  ctx.save();
+  ctx.translate(play.x, play.y);
+  ctx.fillStyle = 'rgba(0,0,0,0.35)';
+  ctx.beginPath(); ctx.ellipse(0, 26 * scale, 26 * scale, 7 * scale, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.rotate(wiggle);
+  if (Math.cos(play.angle) > 0) ctx.scale(-1, 1); // face the way it runs
+  ctx.font = `${60 * scale}px system-ui, "Apple Color Emoji", "Segoe UI Emoji", sans-serif`;
+  ctx.fillStyle = '#fff';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(TOYS[play.toy], 0, 0);
+  ctx.restore();
+  const secs = Math.floor((Date.now() - play.start) / 1000);
+  if (secs !== play.shownSecond) {
+    play.shownSecond = secs;
+    $('playTime').textContent = `${Math.floor(secs / 60)}:${pad(secs % 60)}`;
+  }
+  play.raf = requestAnimationFrame(playFrame);
+}
+async function openPlay(catId = 'all') {
+  play.cat = catId;
+  play.catches = 0;
+  play.start = Date.now();
+  play.shownSecond = -1;
+  $('playCatches').textContent = '0 catches';
+  $('playToys').replaceChildren(...Object.entries(TOYS).map(([k, icon]) => {
+    const b = button(`toy${k === play.toy ? ' on' : ''}`, icon, () => { play.toy = k; $('playToys').querySelectorAll('.toy').forEach((t) => t.classList.toggle('on', t === b)); });
+    b.setAttribute('aria-label', k);
+    return b;
+  }));
+  const who = data.cats.find((c) => c.id === catId);
+  $('playFor').textContent = who ? `Playing with ${who.name}` : 'Playing with both boys';
+  $('play').hidden = false;
+  sizeCanvas();
+  const cv = $('playCanvas');
+  play.x = cv.width / 2; play.y = cv.height / 2;
+  newTarget(false);
+  cancelAnimationFrame(play.raf);
+  play.raf = requestAnimationFrame(playFrame);
+  try { play.wake = await navigator.wakeLock?.request('screen'); } catch { /* keeps default sleep */ }
+}
+function closePlay(logIt) {
+  cancelAnimationFrame(play.raf);
+  $('play').hidden = true;
+  try { play.wake?.release(); } catch { /* already released */ }
+  play.wake = null;
+  if (!logIt) return;
+  const minutes = Math.round((Date.now() - play.start) / 60000);
+  if (minutes < 1) { toast('Under a minute, so nothing was logged.'); return; }
+  const who = data.cats.find((c) => c.id === play.cat);
+  const entry = { id: crypto.randomUUID(), t: new Date().toISOString(), cat: play.cat, kind: 'play', minutes,
+    note: `Play mode: ${plural(play.catches, 'catch').replace('catchs', 'catches')} of the ${play.toy}` };
+  if (who) entry.name = who.name;
+  saveLog([...logItems(), entry]);
+  toast(`Logged: ${logText(entry, who ? who.name : 'both boys')}`);
 }
 
 // ---------- the Log sheet ----------
@@ -1384,6 +1585,23 @@ window.addEventListener('hashchange', syncTab);
 window.addEventListener('popstate', syncTab);
 document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => go(b.dataset.tab)));
 $('refresh').addEventListener('click', loadData);
+$('playCanvas').addEventListener('pointerdown', (e) => {
+  const cv = $('playCanvas');
+  const scale = cv.width / innerWidth;
+  const px = e.clientX * scale, py = e.clientY * scale;
+  if (Math.hypot(px - play.x, py - play.y) < 75 * scale) {
+    play.catches++;
+    $('playCatches').textContent = plural(play.catches, 'catch').replace('catchs', 'catches');
+    squeak();
+    try { navigator.vibrate?.(40); } catch { /* not supported */ }
+    play.pauseUntil = 0;
+    newTarget(true);
+  }
+});
+$('playDone').addEventListener('click', () => closePlay(true));
+$('playQuit').addEventListener('click', () => closePlay(false));
+window.addEventListener('resize', () => { if (!$('play').hidden) sizeCanvas(); });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !$('play').hidden) closePlay(false); });
 $('lockForm').addEventListener('submit', (e) => { e.preventDefault(); unlock(e.target.elements.password.value, e.target.elements.remember.checked); });
 $('lockDevice').addEventListener('click', lockDevice);
 (function splash() {
