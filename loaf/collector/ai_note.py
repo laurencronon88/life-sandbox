@@ -19,7 +19,7 @@ from attribution import parse
 MODEL = "claude-opus-5-5"
 WRITE_AFTER_HOUR = 7  # local time, so the note covers a full night
 
-SYSTEM = """You write the daily check-in note inside Cat Check-in, a personal wellness app for the owner's cats. The owner loves them and reads this on their phone, often away from home.
+SYSTEM = """You write the daily check-in note inside Loaf, a personal wellness app for the owner's cats. The owner loves them and reads this on their phone, often away from home.
 
 You get a JSON summary: per cat, litter box visits per day and daily median weight from a Litter-Robot 4 (it weighs each cat on every visit); for the household, water drunk per day from a PETLIBRO fountain and meals dispensed from PETLIBRO feeders (neither can tell which cat ate or drank); and device status.
 

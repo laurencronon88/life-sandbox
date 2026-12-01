@@ -2,7 +2,7 @@
 
 // Live data, published by the collector to a branch of this repo. If it is not
 // there yet, the app falls back to the bundled sample so the layout is visible.
-const LIVE_URL = 'https://raw.githubusercontent.com/laurencronon88/life-sandbox/cats-data/visits.json';
+const LIVE_URL = 'https://raw.githubusercontent.com/laurencronon88/life-sandbox/loaf-data/visits.json';
 const SAMPLE_URL = 'data/sample.json';
 const STALE_MINUTES = 90;
 const FIX_KEY = 'litter-watch-corrections';
@@ -741,7 +741,7 @@ function storyFor(m, names) {
 function renderHeader(m) {
   const h = m.now.getHours();
   const names = joinNames(m.cats.map((c) => c.name));
-  document.title = names ? `${names} · Cat Check-in` : 'Cat Check-in';
+  document.title = names ? `${names} · Loaf` : 'Loaf';
   $('greeting').textContent = h < 5 ? 'Late night check-in' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
   const flaggedCats = new Set(m.flags.map((f) => f.cat));
   const n = m.flags.length;
@@ -1562,7 +1562,7 @@ function systemPrompt(m) {
   return [
     {
       type: 'text',
-      text: `You are the care companion inside Cat Check-in, a personal wellness app for ${names}. Their owner loves them and checks in from wherever they are. Be warm and personal, and use the cats' names.
+      text: `You are the care companion inside Loaf, a personal wellness app for ${names}. Their owner loves them and checks in from wherever they are. Be warm and personal, and use the cats' names.
 
 What you can see, as JSON after these instructions: a Litter-Robot 4 that weighs each cat on every visit (visits and weights per cat; "best guess" visits are ones the weight could not settle), PETLIBRO feeders (meals dispensed for the whole household, not per cat), a PETLIBRO fountain (water drunk by the household, not per cat), and the owner's own log (play, brushing, cuddles, treats, hairballs, not eating, notes) and care reminders. There is no activity, sleep or location sensor; say so if asked about those rather than guessing. If a cat lives indoors and outdoors, he may also go to the toilet outside, so fewer litter box visits are a weaker signal for him; still take straining or crying in the box seriously.
 
@@ -1704,7 +1704,7 @@ $('lockDevice').addEventListener('click', lockDevice);
 (function splash() {
   // Plays once per visit; skipped for people who prefer less motion.
   let seen = false;
-  try { seen = sessionStorage.getItem('cats-splash') === '1'; sessionStorage.setItem('cats-splash', '1'); } catch { /* blocked */ }
+  try { seen = sessionStorage.getItem('loaf-splash') === '1'; sessionStorage.setItem('loaf-splash', '1'); } catch { /* blocked */ }
   if (seen || matchMedia('(prefers-reduced-motion: reduce)').matches) hideSplash();
   else setTimeout(hideSplash, 1900);
 })();
@@ -1784,7 +1784,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
       saveCare([...careItems(), ...freshCare]);
       $('careMsg').textContent = `Imported ${freshCare.length + freshLog.length} new ${freshCare.length + freshLog.length === 1 ? 'entry' : 'entries'}.`;
     } catch {
-      $('careMsg').textContent = 'That file is not a Cat Check-in export, so nothing was imported.';
+      $('careMsg').textContent = 'That file is not a Loaf export, so nothing was imported.';
     }
   });
 })();

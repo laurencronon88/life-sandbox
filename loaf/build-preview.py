@@ -56,7 +56,7 @@ for photo in sorted((here / "assets").glob("*.jpg")):
 html = html.replace('<link rel="stylesheet" href="styles.css">', f"<style>\n{(here / 'styles.css').read_text()}</style>")
 html = html.replace('<script src="app.js"></script>',
                     f"<script>{BOOT}</script>\n<script>\n{script}</script>")
-html = html.replace("<title>Cat Check-in</title>", "<title>Cat Check-in preview</title>")
+html = html.replace("<title>Loaf</title>", "<title>Loaf preview</title>")
 assert "styles.css" not in html and 'src="app.js"' not in html
 Path(sys.argv[1]).write_text(html)
 print(f"Wrote {sys.argv[1]} ({len(html) // 1024} KB)")

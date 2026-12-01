@@ -1,4 +1,4 @@
-# Cat Check-in
+# Loaf
 
 A phone-first wellness app for the cats, built on their Litter-Robot 4, PETLIBRO feeders and PETLIBRO fountain.
 
@@ -11,16 +11,16 @@ A phone-first wellness app for the cats, built on their Litter-Robot 4, PETLIBRO
 
 On a phone, open the page and choose Add to Home Screen (Safari's Share menu, or Chrome's menu) to get an app icon. The app refreshes when it is reopened and every 5 minutes while open; the data itself updates about every 15 minutes.
 
-Live page: https://laurencronon88.github.io/life-sandbox/cats/ (the old `/litter-watch/` address forwards here)
+Live page: https://laurencronon88.github.io/life-sandbox/loaf/ (the old `/cats/` and `/litter-watch/` addresses forward here)
 
-Demo, with sample numbers and its own separate saved data: https://laurencronon88.github.io/life-sandbox/cats/demo/ (built by `python3 build-preview.py demo/index.html`; rebuild it after changing the app).
+Demo, with sample numbers and its own separate saved data: https://laurencronon88.github.io/life-sandbox/loaf/demo/ (built by `python3 build-preview.py demo/index.html`; rebuild it after changing the app).
 
 ## How it works
 
-1. A scheduled GitHub Action (`.github/workflows/cats-collect.yml`) runs every 15 minutes. It signs in to Whisker and PETLIBRO and reads the devices. It only reads; it never changes a setting or dispenses food.
+1. A scheduled GitHub Action (`.github/workflows/loaf-collect.yml`) runs every 15 minutes. It signs in to Whisker and PETLIBRO and reads the devices. It only reads; it never changes a setting or dispenses food.
 2. `collector/attribution.py` turns the robot's weight events into visits. A visit Whisker assigned to a pet keeps that cat. Any other visit goes to the cat whose typical weight is nearest, and is marked "best guess" when two cats are within 0.5 lb of fitting.
 3. `collector/petlibro.py` reads each feeder's dispensed meals and food level, and the fountain's water drunk today, water level, and filter and cleaning countdowns. One totals row is kept per day.
-4. The result is pushed to the `cats-data` branch as `visits.json`, which the page reads. Until that branch exists, the page shows `data/sample.json` with sample numbers and a note saying so.
+4. The result is pushed to the `loaf-data` branch as `visits.json`, which the page reads. Until that branch exists, the page shows `data/sample.json` with sample numbers and a note saying so.
 
 Tapping a visit in the log changes whose it was. Corrections are stored in that browser only.
 
@@ -95,7 +95,7 @@ The page has a section for vet visits, vaccines, medications, notes and reminder
 3. Optional: add `ANTHROPIC_API_KEY` for Claude's daily note.
 4. Recommended: add `DATA_PASSWORD` to encrypt the published data behind a password (see Password above).
 5. On the Variables tab of the same page, add `TIMEZONE` (for example `America/Chicago`) so daily totals roll over at your midnight. Without it, US Eastern time is used.
-6. In the Actions tab, run "Cat Check-in collector" once by hand and read its log. It prints one line per service, e.g. `Whisker: 1 robot(s), 2 cat(s), ...` and `PETLIBRO: 3 device(s), ...`.
+6. In the Actions tab, run "Loaf collector" once by hand and read its log. It prints one line per service, e.g. `Whisker: 1 robot(s), 2 cat(s), ...` and `PETLIBRO: 3 device(s), ...`.
 
 Until the Whisker secrets are added, the scheduled job finishes straight away with a notice instead of failing, and the page shows sample data. Without the PETLIBRO secrets the page still works and simply leaves out the food and water section.
 
@@ -109,6 +109,6 @@ Until the Whisker secrets are added, the scheduled job finishes straight away wi
 
 ## Tests
 
-    cd cats/collector && python3 -m unittest
+    cd loaf/collector && python3 -m unittest
 
 The tests include Claude's daily note against a local fake of the API, so they need no key. `python3 make_sample.py` in the same folder regenerates the sample data.
