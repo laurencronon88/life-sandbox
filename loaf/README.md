@@ -38,6 +38,12 @@ The Care tab keeps a health record per cat, on the device only (never published,
 
 Records are added and edited in the app, or imported from a records file (`{"profiles": {...}, "records": [...]}`) with Import; importing the same file again updates entries by id. Export includes them. The Ask tab sees them; the daily note does not.
 
+## Brand
+
+The brand kit (Loaf, "Better days for cats.") lives in `brand/`: symbol, wordmark, horizontal and stacked lockups, each with a reverse version, and the app tile. The header uses the horizontal lockup; the splash, lock and setup screens use the stacked lockup; the favicon is the symbol (`icon.svg`); the home-screen icons (`icon-180.png`, `icon-512.png`) are the lavender tile extended to the square edges so phones can apply their own mask. Colours: oat `#F7F0E2` surfaces, blackberry `#302338` text, lavender `#D0B6F2` for the icon and selected states, persimmon `#FF815E` for emphasis, always with a text label. System sans, semibold headings, tabular figures for numbers. Play mode stays on blackberry so the toys stand out.
+
+Voice: Today leads with each cat's daily read (what was observed and where it came from: connected devices, your log, records) and one small next step with an easy way to log how it went. The score is a **Routine** score (on track, some changes, worth a look), because device numbers describe routines, not mood. Gaps in the data are named. Claude's chat and daily note follow the same voice.
+
 ## Try Loaf (proof of concept for everyone)
 
 `/loaf/try/` runs the same app for anyone's cats, with nothing to install and no account:
