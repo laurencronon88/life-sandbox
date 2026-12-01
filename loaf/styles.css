@@ -682,3 +682,4 @@ h2 { color: var(--muted); font-weight: 600; letter-spacing: 0.04em; }
 .play-hint { color: #CDBFD6; }
 .play .secondary { background: #3D2E47; border-color: #59476A; color: var(--oat); }
 .play .primary { background: var(--lavender); border-color: var(--lavender); color: var(--ink); }
+.hero figcaption { margin: 0; align-self: stretch; }
