@@ -2,7 +2,7 @@
 
 // Live data, published by the collector to a branch of this repo. If it is not
 // there yet, the app falls back to the bundled sample so the layout is visible.
-const LIVE_URL = 'https://raw.githubusercontent.com/laurencronon88/life-sandbox/litter-watch-data/visits.json';
+const LIVE_URL = 'https://raw.githubusercontent.com/laurencronon88/life-sandbox/cats-data/visits.json';
 const SAMPLE_URL = 'data/sample.json';
 const STALE_MINUTES = 90;
 const FIX_KEY = 'litter-watch-corrections';
