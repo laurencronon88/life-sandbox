@@ -47,6 +47,7 @@ jobs:
           PETLIBRO_PASSWORD: ${{ secrets.PETLIBRO_PASSWORD }}
           TIMEZONE: ${{ vars.TIMEZONE }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          DATA_PASSWORD: ${{ secrets.DATA_PASSWORD }}
         run: python cats/collector/collect.py "$RUNNER_TEMP/data/visits.json"
       - name: Publish
         if: steps.ready.outputs.ok == 'true'

@@ -17,6 +17,7 @@ from pathlib import Path
 
 import ai_note
 import petlibro
+import storage
 from attribution import assign_unknown, build_visits, iso, merge, public_id
 
 def _day(read):
@@ -99,7 +100,8 @@ def collect_feeding(data: dict, now: datetime) -> None:
 
 def main(path: Path) -> None:
     now = datetime.now(timezone.utc)
-    data = json.loads(path.read_text()) if path.exists() else {}
+    password = os.environ.get("DATA_PASSWORD") or None
+    data, salt = storage.read(path, password)
     data.setdefault("robots", []), data.setdefault("cats", []), data.setdefault("visits", [])
     sources = data.setdefault("sources", {})
     jobs = {"whisker": collect_litter}
@@ -121,8 +123,7 @@ def main(path: Path) -> None:
         except Exception as err:  # noqa: BLE001
             print(f"Claude note skipped: {type(err).__name__}: {err}", file=sys.stderr)
     data["updated"] = iso(now)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(data, indent=1) + "\n")
+    storage.write(path, data, password, salt)
     if failed:
         sys.exit(f"Failed: {', '.join(failed)}")
 

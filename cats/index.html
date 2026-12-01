@@ -16,6 +16,22 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+<div id="splash" class="splash" aria-hidden="true">
+  <svg class="splash-mark" viewBox="60 140 392 290" aria-hidden="true"><circle pathLength="1" class="draw" cx="330" cy="300" r="92" fill="none" stroke="#f3d9b1" stroke-width="28"/><path class="ear" d="M276.1,223.0 L259.6,167.6 L308.9,208.4 Z" fill="#f3d9b1" stroke="#f3d9b1" stroke-width="10" stroke-linejoin="round"/><path class="ear" d="M351.1,208.4 L400.4,167.6 L383.9,223.0 Z" fill="#f3d9b1" stroke="#f3d9b1" stroke-width="10" stroke-linejoin="round"/><circle pathLength="1" class="draw" cx="182" cy="300" r="92" fill="none" stroke="#22e06b" stroke-width="28"/><path class="ear" d="M128.1,223.0 L111.6,167.6 L160.9,208.4 Z" fill="#22e06b" stroke="#22e06b" stroke-width="10" stroke-linejoin="round"/><path class="ear" d="M203.1,208.4 L252.4,167.6 L235.9,223.0 Z" fill="#22e06b" stroke="#22e06b" stroke-width="10" stroke-linejoin="round"/></svg>
+  <p class="splash-name">Cat Check-in</p>
+</div>
+<div id="lock" class="lock" hidden>
+  <form id="lockForm" class="lock-card">
+    <svg class="lock-mark" viewBox="60 140 392 290" aria-hidden="true"><circle cx="330" cy="300" r="92" fill="none" stroke="#f3d9b1" stroke-width="28"/><path d="M276.1,223.0 L259.6,167.6 L308.9,208.4 Z" fill="#f3d9b1" stroke="#f3d9b1" stroke-width="10" stroke-linejoin="round"/><path d="M351.1,208.4 L400.4,167.6 L383.9,223.0 Z" fill="#f3d9b1" stroke="#f3d9b1" stroke-width="10" stroke-linejoin="round"/><circle cx="182" cy="300" r="92" fill="none" stroke="#22e06b" stroke-width="28"/><path d="M128.1,223.0 L111.6,167.6 L160.9,208.4 Z" fill="#22e06b" stroke="#22e06b" stroke-width="10" stroke-linejoin="round"/><path d="M203.1,208.4 L252.4,167.6 L235.9,223.0 Z" fill="#22e06b" stroke="#22e06b" stroke-width="10" stroke-linejoin="round"/></svg>
+    <h1>Welcome back</h1>
+    <p class="muted">Enter the password to see how the boys are doing.</p>
+    <input name="password" type="password" autocomplete="current-password" required placeholder="Password" aria-label="Password">
+    <label class="remember"><input name="remember" type="checkbox" checked> Remember on this device</label>
+    <button class="primary">Unlock</button>
+    <p id="lockMsg" class="muted small" role="status"></p>
+  </form>
+</div>
+<div id="celebrate" class="celebrate" hidden role="status" aria-live="polite"></div>
 <div class="app">
   <header class="top">
     <div>
@@ -148,6 +164,7 @@
       <p class="careTools">
         <button type="button" id="export" class="secondary">Export</button>
         <button type="button" id="import" class="secondary">Import</button>
+        <button type="button" id="lockDevice" class="secondary" hidden>Lock on this device</button>
         <input type="file" id="importFile" accept="application/json" hidden>
         <span id="careMsg" class="muted small" role="status"></span>
       </p>
@@ -187,6 +204,7 @@
           <li>Add <code>WHISKER_EMAIL</code> and <code>WHISKER_PASSWORD</code>: the login for the Whisker app (Litter-Robot).</li>
           <li>Optional: add <code>PETLIBRO_EMAIL</code> and <code>PETLIBRO_PASSWORD</code> for the feeders and fountain. Use a second PETLIBRO account with the devices shared to it, or your phone gets logged out.</li>
           <li>Optional: add <code>ANTHROPIC_API_KEY</code> for Claude's daily note.</li>
+          <li>Optional but recommended: add <code>DATA_PASSWORD</code>, a password of your choice. The boys' data is then encrypted, and the app asks for it once per device.</li>
           <li>On the <b>Variables</b> tab, add <code>TIMEZONE</code>, for example <code>America/Chicago</code>.</li>
           <li>Open <a href="https://github.com/laurencronon88/life-sandbox/actions/workflows/cats-collect.yml" target="_blank" rel="noopener">the collector</a>, choose <b>Run workflow</b>, and wait a minute.</li>
         </ol>
