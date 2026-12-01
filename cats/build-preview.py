@@ -37,6 +37,9 @@ BOOT = """
         { id: 'p4', type: 'Vet visit', cat: d.cats[0].id, text: 'Dental cleaning, no extractions', date: at(-210) },
       ]));
     }
+    if (!localStorage.getItem('litter-watch-chonk')) {
+      localStorage.setItem('litter-watch-chonk', JSON.stringify(Object.fromEntries(d.cats.map((c) => [c.name, { bcs: 5, date: day(new Date(Date.now() - 3 * 864e5)), weight: c.weight, ideal: c.weight, vet: false }]))));
+    }
   } catch { /* storage unavailable: the section just starts empty */ }
 })();
 """ % sample.replace("</", "<\\/")

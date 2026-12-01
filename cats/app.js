@@ -401,6 +401,56 @@ function showCelebration() {
   box.timer = setTimeout(close, 4200);
 }
 
+// ---------- Chonk Chart ----------
+// Built on the 1-9 body condition score (BCS) vets use; 4-5 is ideal. A chonk check
+// (three questions about ribs, waist and belly) sets the score and, with this week's
+// weight, an ideal weight. After that, Litter-Robot weigh-ins move him along the chart:
+// each BCS point above 5 is roughly 10% over ideal weight.
+const CHONK_KEY = 'litter-watch-chonk'; // { [cat name]: { bcs, date, weight, ideal, vet } }
+const CHONK_TIERS = [
+  { id: 'noodle', max: 3.5, male: 'Smol Noodle', female: 'Smol Noodle', color: '#4aa8ff', bcs: 'BCS 1–3', note: 'under ideal' },
+  { id: 'fine', max: 5.5, male: 'A Fine Boi', female: 'A Fine Girl', color: '#22e06b', bcs: 'BCS 4–5', note: 'ideal' },
+  { id: 'chomnk', max: 6.5, male: 'He Chomnk', female: 'She Chomnk', color: '#c6e23f', bcs: 'BCS 6', note: 'a little extra' },
+  { id: 'heckin', max: 7.5, male: "A Heckin' Chonker", female: "A Heckin' Chonker", color: '#ffd23f', bcs: 'BCS 7', note: 'about 20% over' },
+  { id: 'hefty', max: 8.5, male: 'Hefty Chonk', female: 'Hefty Chonk', color: '#ff9b3f', bcs: 'BCS 8', note: 'about 30% over' },
+  { id: 'mega', max: 9.5, male: 'Mega Chonker', female: 'Mega Chonker', color: '#ff5a4d', bcs: 'BCS 9', note: 'about 40% over' },
+  { id: 'lawd', max: Infinity, male: "Oh Lawd He Comin'", female: "Oh Lawd She Comin'", color: '#d42a3c', bcs: 'BCS 9+', note: '50% or more over' },
+];
+const CHONK_QUESTIONS = [
+  { name: 'ribs', q: 'Run your hands along his sides. His ribs…', options: [[3, 'Stick out, or feel very bony'], [5, 'Easy to feel under a light layer'], [7, 'Hard to feel under padding'], [9, "Can't feel them at all"]] },
+  { name: 'waist', q: 'Looking down from above, his waist…', options: [[3, 'Deep hourglass, hips stick out'], [5, 'Gentle curve in behind the ribs'], [7, 'Barely there, sides fairly straight'], [9, 'Wider in the middle, round']] },
+  { name: 'belly', q: 'From the side, his belly…', options: [[3, 'Tucked up tight'], [5, 'Slight tuck, little or no pouch'], [7, 'Rounded, a pouch that swings'], [9, 'Big and round, hangs low']] },
+];
+const chonkTier = (score) => CHONK_TIERS.find((t) => score < t.max) || CHONK_TIERS[CHONK_TIERS.length - 1];
+const tierName = (tier, cat) => (cat?.gender === 'female' ? tier.female : tier.male);
+
+function chonkFor(cat) {
+  const check = load(CHONK_KEY, {})[cat.name];
+  if (!check) return null;
+  let score = check.bcs;
+  // Between checks, follow the scale: about one BCS point per 10% of ideal weight.
+  if (check.ideal && cat.weightNow && cat.weightThisWeek) score = 5 + (cat.weightNow / check.ideal - 1) * 10;
+  score = Math.max(1, Math.min(10, score));
+  return { ...check, score, tier: chonkTier(score) };
+}
+
+// A cat silhouette that gets rounder with each tier (k = 0..6). Drawn for this app.
+function chonkCat(k) {
+  const rx = 22 + k * 3.4, ry = 10 + k * 2.5, cx = 50, cy = 37 + k * 0.6, ground = 63;
+  const hx = cx + rx - 1, hy = cy - ry + 2 - k * 0.2, hr = 8.5 + k * 0.45;
+  const art = svg('svg', { viewBox: '0 0 112 66', class: 'chonk-cat', 'aria-hidden': 'true' });
+  const g = svg('g', { fill: 'currentColor' });
+  const legTop = cy + ry * 0.2;
+  for (const x of [cx - rx + 7, cx - rx + 15, cx + rx - 17, cx + rx - 9]) g.append(svg('rect', { x: x - 2.5, y: legTop, width: 5, height: ground - legTop, rx: 2.5 }));
+  g.append(svg('ellipse', { cx, cy, rx, ry }));
+  g.append(svg('circle', { cx: hx, cy: hy, r: hr }));
+  g.append(svg('path', { d: `M${hx - hr * 0.85},${hy - hr * 0.35} L${hx - hr * 0.55},${hy - hr * 1.55} L${hx - hr * 0.05},${hy - hr * 0.8} Z` }));
+  g.append(svg('path', { d: `M${hx + hr * 0.15},${hy - hr * 0.85} L${hx + hr * 0.65},${hy - hr * 1.6} L${hx + hr * 0.9},${hy - hr * 0.3} Z` }));
+  g.append(svg('path', { d: `M${cx - rx + 3},${cy - 2} C${cx - rx - 12},${cy - 6} ${cx - rx - 10},${cy - 26} ${cx - rx - 2},${cy - 30}`, fill: 'none', stroke: 'currentColor', 'stroke-width': 5, 'stroke-linecap': 'round' }));
+  art.append(g);
+  return art;
+}
+
 // ---------- model: everything the screens show, worked out once ----------
 function careItems() { return load(CARE_KEY, []); }
 
@@ -454,6 +504,8 @@ function model() {
       weightBefore: before.length >= 5 ? median(before) : null,
     });
     cat.weightChange = recent.length >= 5 && cat.weightBefore ? (cat.weightNow - cat.weightBefore) / cat.weightBefore : null;
+    cat.chonk = chonkFor(cat);
+    if (cat.chonk && cat.chonk.score < 3.5) add(cat, 'Looks under his ideal body condition on the Chonk Chart. Worth mentioning to your vet');
 
     if (cat.last && now - cat.last.when > DAY) add(cat, `No litter box visit since ${dayName(cat.last.when).replace(/^(Today|Yesterday)$/, (w) => w.toLowerCase())} at ${timeFmt.format(cat.last.when)}`);
     else if (cat.perDay >= 1 && cat.today >= Math.max(cat.perDay * 2, cat.perDay + 3)) {
@@ -649,6 +701,12 @@ function catCard(cat, m) {
   const lv = cat.level;
   const bar = el('span', 'lvbar', el('i'));
   bar.firstChild.style.width = `${Math.round(lv.progress * 100)}%`;
+  if (cat.chonk) {
+    const chip = button('chonkchip', '', () => { view.cat = cat.id; go('trends'); });
+    chip.style.setProperty('--tier', cat.chonk.tier.color);
+    chip.append(chonkCat(CHONK_TIERS.indexOf(cat.chonk.tier)), tierName(cat.chonk.tier, cat));
+    card.querySelector('.who').append(chip);
+  }
   card.querySelector('.who').append(el('span', 'level', el('b', '', `Lv ${lv.n} · ${lv.title}`), bar,
     el('small', '', lv.next ? `${lv.next.at - lv.points} purr points to ${lv.next.title}` : `${lv.points} purr points`)));
   card.append(el('div', `happy${g.happy ? ' won' : ''}`,
@@ -815,6 +873,7 @@ function renderTrends(m) {
       return el('div', `badge-card${on ? ' earned' : ''}`, el('span', 'medal', ms.icon), el('b', '', ms.name),
         el('small', '', on ? `Unlocked ${dayName(fromDay(on)).replace(/^(Today|Yesterday)$/, (w) => w.toLowerCase())}` : ms.how));
     }));
+    renderChonk(cat);
     $('scoreTitle').textContent = `${cat.name}'s wellness`;
     const scored = cat.history.filter((h) => h.score != null);
     $('scoreSummary').textContent = scored.length
@@ -838,6 +897,55 @@ function renderTrends(m) {
     bars($('waterChart'), m.water.days.slice(-14).map((r) => ({ label: shortDate(fromDay(r.date)), parts: [{ n: r.ml, color: 'var(--water)' }] })));
   }
   renderLog(m);
+}
+
+function renderChonk(cat) {
+  const c = cat.chonk;
+  $('chonkTitle').textContent = `${cat.name}'s Chonk Chart`;
+  $('chonkSummary').replaceChildren(...(c
+    ? [el('b', '', `${cat.name} is ${tierName(c.tier, cat)}`), ' ',
+      `Chonk check ${dayName(fromDay(c.date)).replace(/^(Today|Yesterday)$/, (w) => w.toLowerCase())}: BCS ${c.bcs}.`,
+      c.ideal ? ` Ideal weight about ${c.ideal.toFixed(1)} lb${c.vet ? ' (from your vet)' : ''}${cat.weightNow && cat.weightThisWeek ? `, ${cat.weightNow.toFixed(1)} lb this week` : ''}.` : '']
+    : [`Do a 30-second chonk check to see where ${cat.name} sits. After that, his Litter-Robot weigh-ins keep it up to date.`]));
+  $('chonkRows').replaceChildren(...CHONK_TIERS.map((t, i) => {
+    const here = c && c.tier === t;
+    const row = el('div', `chonk-row${here ? ' here' : ''}`,
+      chonkCat(i),
+      el('span', 'chonk-name', el('b', '', tierName(t, cat)), el('small', '', `${t.bcs} · ${t.note}`)),
+      here ? el('span', 'chonk-here', avatar(cat, 'sm'), el('small', '', 'he is here')) : null);
+    row.style.setProperty('--tier', t.color);
+    return row;
+  }));
+  $('chonkCheck').textContent = c ? `Redo ${cat.name}'s chonk check` : `Do ${cat.name}'s chonk check`;
+  $('chonkCheck').onclick = () => openChonk(cat);
+}
+
+function openChonk(cat) {
+  const form = $('chonkForm');
+  $('chonkFor').textContent = `Chonk check for ${cat.name}`;
+  $('chonkQuestions').replaceChildren(...CHONK_QUESTIONS.map((q) => el('fieldset', 'chonk-q',
+    el('legend', '', q.q.replace('his', cat.gender === 'female' ? 'her' : 'his').replace('His', cat.gender === 'female' ? 'Her' : 'His')),
+    ...q.options.map(([value, label]) => {
+      const input = el('input'); input.type = 'radio'; input.name = q.name; input.value = value; input.required = true;
+      return el('label', 'chip radio', input, label);
+    }))));
+  form.elements.ideal.value = load(CHONK_KEY, {})[cat.name]?.vet ? load(CHONK_KEY, {})[cat.name].ideal : '';
+  form.onsubmit = (e) => {
+    e.preventDefault();
+    const scores = CHONK_QUESTIONS.map((q) => Number(form.elements[q.name].value));
+    const bcs = Math.max(1, Math.min(9, Math.round(scores.reduce((a, b) => a + b, 0) / scores.length)));
+    const vetIdeal = parseFloat(form.elements.ideal.value);
+    const weight = cat.weightNow && cat.weightThisWeek ? cat.weightNow : null;
+    const ideal = vetIdeal > 0 ? vetIdeal : weight ? weight / (1 + 0.1 * (bcs - 5)) : null;
+    const all = load(CHONK_KEY, {});
+    all[cat.name] = { bcs, date: isoDay(new Date()), weight, ideal: ideal ? Math.round(ideal * 10) / 10 : null, vet: vetIdeal > 0 };
+    save(CHONK_KEY, all);
+    $('chonkSheet').close();
+    const tier = chonkTier(bcs);
+    celebrations.push({ icon: '⚖️', title: `${cat.name} is ${tierName(tier, cat)}!`, text: tier.id === 'fine' ? 'Right in the ideal range. Purrfect.' : `Body condition score ${bcs} of 9. ${tier.id === 'noodle' ? 'A little lean: mention it to your vet.' : 'Play and measured meals help; ask your vet about his ideal weight.'}` });
+    render();
+  };
+  $('chonkSheet').showModal();
 }
 
 function reassign(v, cats) {
@@ -1136,6 +1244,7 @@ function snapshot(m) {
       happy_cat: { goals_today: c.goals, streak_days: c.streak, happy_days_this_week: c.happyWeek, level: c.level ? `${c.level.n} ${c.level.title}` : null, purr_points: c.level?.points ?? null, milestones_unlocked: MILESTONES.filter((ms) => c.unlocked?.[ms.id]).map((ms) => ms.name), treats_today: c.treatsToday },
       litter: { last_visit: c.last?.t ?? null, visits_last_24h: c.last24, usual_per_day: +c.perDay.toFixed(1), visits_per_day_last_14: Object.fromEntries(days14.map((k) => [k, c.visits.filter((v) => isoDay(v.when) === k).length])) },
       weight_lb: { this_week: c.weightNow ? +c.weightNow.toFixed(2) : null, about_a_month_ago: c.weightBefore ? +c.weightBefore.toFixed(2) : null, change_pct: c.weightChange == null ? null : +(c.weightChange * 100).toFixed(1), daily_median_last_35_days: dailyWeights(c) },
+      chonk_chart: c.chonk ? { tier: tierName(c.chonk.tier, c), body_condition_score_at_check: c.chonk.bcs, checked: c.chonk.date, estimated_score_now: +c.chonk.score.toFixed(1), ideal_weight_lb: c.chonk.ideal, ideal_from_vet: c.chonk.vet } : null,
       flags: c.flags.map((f) => f.text),
     })),
     household: {
@@ -1158,7 +1267,7 @@ function systemPrompt(m) {
 
 What you can see, as JSON after these instructions: a Litter-Robot 4 that weighs each cat on every visit (visits and weights per cat; "best guess" visits are ones the weight could not settle), PETLIBRO feeders (meals dispensed for the whole household, not per cat), a PETLIBRO fountain (water drunk by the household, not per cat), and the owner's own log (play, brushing, cuddles, treats, hairballs, not eating, notes) and care reminders. There is no activity, sleep or location sensor; say so if asked about those rather than guessing.
 
-The app's wellness score (0-100) combines litter routine (40%), weight steadiness over a month (40%) and household water (20%). A Happy Cat day means 15 minutes of logged play (Zoomies), some bonding (Snuggles: cuddles or brushing) and a wellness score of 67 or more (Feeling good). Purr points from logged play, snuggles, Happy Cat days and milestones raise each cat's level (Kitten, Tabby, House Panther, Couch Lion, Purr Royalty, Legendary Loaf). Cheer the owner on about these, warmly and briefly.
+The app's wellness score (0-100) combines litter routine (40%), weight steadiness over a month (40%) and household water (20%). A Happy Cat day means 15 minutes of logged play (Zoomies), some bonding (Snuggles: cuddles or brushing) and a wellness score of 67 or more (Feeling good). Purr points from logged play, snuggles, Happy Cat days and milestones raise each cat's level (Kitten, Tabby, House Panther, Couch Lion, Purr Royalty, Legendary Loaf). Cheer the owner on about these, warmly and briefly. The Chonk Chart is a playful scale on top of the vet body condition score (BCS 1-9, 4-5 ideal): Smol Noodle (1-3), A Fine Boi (4-5), He Chomnk (6), A Heckin' Chonker (7), Hefty Chonk (8), Mega Chonker (9), Oh Lawd He Comin' (beyond 9). Keep it kind; never shame. For extra weight, suggest more play and measured meals and checking with the vet before any diet change; cats must never crash-diet.
 
 How to answer:
 - Keep it short: two to five sentences unless the owner asks for more. Lead with the answer, then the numbers that support it.
@@ -1330,7 +1439,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
   const valid = (x) => x && typeof x.id === 'string' && typeof x.text === 'string' && typeof x.type === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x.date);
   $('export').addEventListener('click', () => {
     const a = el('a');
-    a.href = URL.createObjectURL(new Blob([JSON.stringify({ care: careItems(), log: logItems() }, null, 1)], { type: 'application/json' }));
+    a.href = URL.createObjectURL(new Blob([JSON.stringify({ care: careItems(), log: logItems(), chonk: load(CHONK_KEY, {}) }, null, 1)], { type: 'application/json' }));
     a.download = `cat-care-records-${isoDay(new Date())}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
@@ -1350,6 +1459,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
       const freshCare = incoming.care.filter((x) => !haveCare.has(x.id));
       const freshLog = (incoming.log || []).filter((x) => !haveLog.has(x.id));
       save(LOG_KEY, [...logItems(), ...freshLog]);
+      if (incoming.chonk && typeof incoming.chonk === 'object' && !Array.isArray(incoming.chonk)) save(CHONK_KEY, { ...incoming.chonk, ...load(CHONK_KEY, {}) });
       saveCare([...careItems(), ...freshCare]);
       $('careMsg').textContent = `Imported ${freshCare.length + freshLog.length} new ${freshCare.length + freshLog.length === 1 ? 'entry' : 'entries'}.`;
     } catch {

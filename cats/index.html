@@ -102,6 +102,13 @@
         <div id="scoreChart" class="bars compact"></div>
         <p class="muted tiny">The score combines litter routine (40%), weight steadiness (40%) and household water (20%). It is a summary of these signals, not a medical score.</p>
       </article>
+      <article class="panel chonk">
+        <h3 id="chonkTitle">Chonk Chart</h3>
+        <p id="chonkSummary" class="summary"></p>
+        <div id="chonkRows" class="chonk-rows"></div>
+        <button type="button" id="chonkCheck" class="primary spaced"></button>
+        <p class="muted tiny">For fun, on top of the body condition score vets use (1 to 9, with 4 to 5 ideal). Your vet's word beats the chart, and cats should never lose weight fast: ask them before changing his food.</p>
+      </article>
       <article class="panel">
         <h3 id="badgeTitle">Badges</h3>
         <p id="badgeSummary" class="summary"></p>
@@ -233,6 +240,18 @@
       <div class="sheet-actions">
         <button type="button" id="logCancel" class="secondary">Cancel</button>
         <button id="logSave" class="primary">Save</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="chonkSheet" class="sheet" aria-labelledby="chonkFor">
+    <form id="chonkForm">
+      <h3 id="chonkFor">Chonk check</h3>
+      <p class="muted small">Gently feel and look. Pick what fits best.</p>
+      <div id="chonkQuestions"></div>
+      <label class="field">Ideal weight from your vet, if you know it (lb) <input name="ideal" type="number" min="3" max="30" step="0.1" inputmode="decimal" placeholder="Optional"></label>
+      <div class="sheet-actions">
+        <button type="button" class="secondary" onclick="this.closest('dialog').close()">Cancel</button>
+        <button class="primary">See where he lands</button>
       </div>
     </form>
   </dialog>
