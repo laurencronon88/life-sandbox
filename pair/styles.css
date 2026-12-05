@@ -1,0 +1,235 @@
+/* Pair. The page is a design-tool canvas: lessons sit on it as frames,
+   named top-left the way artboards are. The selected frame (today's lesson)
+   is the one loud element; everything else stays quiet. */
+:root {
+  --canvas: #E9EDE8;
+  --dot: #C5CDC6;
+  --frame: #FFFFFF;
+  --ink: #16212B;
+  --soft: #55626B;
+  --line: #D3DAD4;
+  --mat: #1C6A57;      /* cutting-mat green: selection, links, actions */
+  --mat-deep: #124A3D;
+  --marker: #FFDD55;   /* highlighter: done */
+  --redline: #C73E36;  /* crit pen: the weak example, cautions */
+  --display: "Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --read: "Newsreader", "Iowan Old Style", Georgia, serif;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--canvas) radial-gradient(var(--dot) 1px, transparent 1.2px) 0 0 / 22px 22px;
+  color: var(--ink);
+  font: 400 1rem/1.5 var(--display);
+  min-height: 100vh;
+}
+a { color: var(--mat-deep); }
+:focus-visible { outline: 3px solid var(--mat); outline-offset: 3px; border-radius: 2px; }
+main:focus { outline: none; }
+.skip { position: absolute; left: -999px; top: 0; background: var(--ink); color: #fff; padding: .6rem 1rem; z-index: 20; }
+.skip:focus { left: 0; }
+
+/* ---------- top bar ---------- */
+.bar {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; align-items: center; gap: 2rem;
+  padding: .7rem clamp(1rem, 4vw, 3rem);
+  background: var(--frame); border-bottom: 1px solid var(--line);
+}
+.wordmark { font-weight: 800; font-size: 1.35rem; letter-spacing: -.03em; color: var(--ink); text-decoration: none; }
+.tabs { display: flex; gap: .25rem; }
+.tabs a {
+  padding: .45rem .8rem; border-radius: 6px; text-decoration: none;
+  color: var(--soft); font-weight: 500; font-size: .95rem;
+}
+.tabs a:hover { color: var(--ink); background: var(--canvas); }
+.tabs a[aria-current="page"] { color: var(--frame); background: var(--ink); }
+
+main { max-width: 68rem; margin: 0 auto; padding: 2.5rem clamp(1rem, 4vw, 3rem) 6rem; }
+
+/* ---------- type ---------- */
+h1, h2, h3 { font-family: var(--display); letter-spacing: -.025em; line-height: 1.08; margin: 0; }
+h1 { font-size: clamp(2.1rem, 5.4vw, 3.6rem); font-weight: 700; }
+h2 { font-size: 1.55rem; font-weight: 650; }
+h3 { font-size: 1.1rem; font-weight: 650; letter-spacing: -.01em; line-height: 1.25; }
+.lede { font-size: 1.15rem; color: var(--soft); max-width: 38rem; margin: .8rem 0 0; }
+.read { font: 400 1.19rem/1.62 var(--read); max-width: 36rem; }
+.read p { margin: 0 0 1em; }
+.small { font-size: .875rem; color: var(--soft); }
+
+/* ---------- frames ---------- */
+.frame-name {
+  display: block; font-size: .8rem; font-weight: 500; color: var(--soft);
+  margin-bottom: .35rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.frame {
+  background: var(--frame); border: 1px solid var(--line);
+  padding: clamp(1.2rem, 3vw, 2rem);
+}
+.frame + .frame-name, .block + .block { margin-top: 2.2rem; }
+.block { display: block; }
+
+/* the selected frame: green outline with corner handles */
+.selected { position: relative; border: 2px solid var(--mat); }
+.selected .handle {
+  position: absolute; width: 9px; height: 9px;
+  background: var(--frame); border: 2px solid var(--mat);
+}
+.handle.tl { top: -6px; left: -6px; } .handle.tr { top: -6px; right: -6px; }
+.handle.bl { bottom: -6px; left: -6px; } .handle.br { bottom: -6px; right: -6px; }
+.is-selected-name { color: var(--mat); font-weight: 600; }
+
+/* ---------- buttons ---------- */
+.btn {
+  display: inline-flex; align-items: center; gap: .5rem;
+  font: 600 1rem/1 var(--display); padding: .85rem 1.25rem;
+  border: 2px solid var(--ink); border-radius: 8px; cursor: pointer;
+  background: var(--ink); color: var(--frame); text-decoration: none;
+}
+.btn:hover { background: var(--mat-deep); border-color: var(--mat-deep); }
+.btn.quiet { background: transparent; color: var(--ink); border-color: var(--line); font-weight: 500; }
+.btn.quiet:hover { border-color: var(--ink); background: transparent; }
+.btn.sm { padding: .5rem .8rem; font-size: .875rem; border-width: 1px; }
+.btn.done { background: var(--marker); color: var(--ink); border-color: var(--ink); }
+.row { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; }
+
+/* ---------- today ---------- */
+.today-grid { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); gap: 2.5rem; align-items: start; margin-top: 2.4rem; }
+.today-frame h2 { font-size: clamp(1.9rem, 4.4vw, 3rem); font-weight: 700; max-width: 14ch; }
+.today-frame .read { margin: 1.1rem 0 1.6rem; color: var(--soft); }
+.week { display: grid; grid-template-columns: repeat(7, 1fr); gap: .35rem; margin: .9rem 0 .4rem; }
+.week span { text-align: center; font-size: .8rem; color: var(--soft); }
+.week i {
+  display: block; height: 2.1rem; border: 1px solid var(--line); margin-bottom: .25rem;
+  background: var(--frame);
+}
+.week .hit i { background: var(--marker); border-color: var(--ink); }
+.week .now { color: var(--ink); font-weight: 650; }
+.week .now i { border-color: var(--ink); }
+.side h3 { margin-bottom: .2rem; }
+.side .frame { padding: 1.2rem; }
+.side p { margin: .4rem 0 0; }
+.recipe-teaser h3 a { color: inherit; text-decoration: none; }
+.recipe-teaser h3 a:hover { text-decoration: underline; }
+
+/* ---------- lessons index ---------- */
+.track { margin-top: 2.8rem; }
+.track-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem 1rem; margin-bottom: 1rem; }
+.track-head p { margin: 0; color: var(--soft); }
+.track-head .count { margin-left: auto; font-size: .875rem; color: var(--soft); }
+.thumbs { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1rem .8rem; }
+.thumb { display: block; text-decoration: none; color: var(--ink); min-width: 0; }
+.thumb .card {
+  display: flex; align-items: flex-end; aspect-ratio: 4 / 5; padding: .7rem;
+  background: var(--frame); border: 1px solid var(--line);
+  font-weight: 600; font-size: .95rem; line-height: 1.18; letter-spacing: -.01em;
+}
+.thumb:hover .card { border-color: var(--ink); }
+.thumb.is-done .card { background: var(--marker); border-color: var(--ink); }
+.thumb.is-next .card { border: 2px solid var(--mat); }
+.thumb.is-next .frame-name { color: var(--mat); font-weight: 600; }
+
+/* ---------- lesson ---------- */
+.lesson { max-width: 44rem; }
+.lesson h1 { margin-bottom: 1.6rem; max-width: 16ch; }
+.lesson section { margin-top: 2.4rem; }
+.lesson h2 { margin-bottom: .8rem; }
+.compare { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: start; }
+.compare figure { margin: 0; background: var(--frame); border: 1px solid var(--line); padding: 1rem 1.1rem; }
+.compare figcaption { font-size: .875rem; font-weight: 600; margin-bottom: .5rem; }
+.compare .weak { border-top: 3px solid var(--redline); }
+.compare .weak figcaption { color: var(--redline); }
+.compare .better { border-top: 3px solid var(--mat); }
+.compare .better figcaption { color: var(--mat-deep); }
+.compare blockquote { margin: 0; font: 400 1.05rem/1.5 var(--read); }
+.why { margin: .9rem 0 0; color: var(--soft); max-width: 36rem; }
+.prompt {
+  background: var(--frame); border: 1px solid var(--ink); padding: 1.1rem 1.2rem;
+  font: 400 1.05rem/1.55 var(--read); white-space: pre-wrap; overflow-wrap: anywhere; margin: .8rem 0;
+}
+.prompt mark { background: var(--marker); color: inherit; padding: 0 .15em; }
+textarea, input[type="text"] {
+  width: 100%; font: 400 1.05rem/1.5 var(--read); color: var(--ink);
+  background: var(--frame); border: 1px solid var(--soft); border-radius: 0; padding: .8rem .9rem;
+}
+textarea { min-height: 7rem; resize: vertical; }
+label.q { display: block; font-weight: 600; margin-bottom: .5rem; }
+.keep { border-left: 4px solid var(--marker); padding: .2rem 0 .2rem 1rem; font-weight: 600; font-size: 1.15rem; max-width: 30rem; }
+.finish { margin-top: 2.6rem; padding-top: 1.6rem; border-top: 1px solid var(--line); }
+.back { display: inline-block; margin-bottom: 1.4rem; font-size: .9rem; }
+
+/* ---------- playbook ---------- */
+.chips { display: flex; flex-wrap: wrap; gap: .4rem; margin: 1.6rem 0 1.2rem; }
+.chip {
+  font: 500 .9rem/1 var(--display); padding: .55rem .85rem; border-radius: 99px; cursor: pointer;
+  background: var(--frame); color: var(--ink); border: 1px solid var(--line);
+}
+.chip:hover { border-color: var(--ink); }
+.chip[aria-pressed="true"] { background: var(--ink); color: var(--frame); border-color: var(--ink); }
+.recipes { border-top: 1px solid var(--ink); background: var(--frame); }
+.recipe { border-bottom: 1px solid var(--line); }
+.recipe summary {
+  display: grid; grid-template-columns: 6.5rem 1fr auto; gap: 1rem; align-items: baseline;
+  padding: 1rem 1.2rem; cursor: pointer; list-style: none;
+}
+.recipe summary::-webkit-details-marker { display: none; }
+.recipe summary:hover h3 { text-decoration: underline; }
+.recipe .stage { font-size: .875rem; color: var(--soft); }
+.recipe .when { display: block; font-size: .92rem; color: var(--soft); font-weight: 400; margin-top: .15rem; }
+.recipe .saved-flag { font-size: .8rem; font-weight: 600; background: var(--marker); padding: .15rem .45rem; }
+.recipe .body { padding: 0 1.2rem 1.4rem 8.7rem; max-width: 52rem; }
+.check { margin: .9rem 0 0; max-width: 36rem; }
+.check strong { color: var(--redline); }
+.empty { padding: 2rem 1.2rem; color: var(--soft); }
+
+/* ---------- practice ---------- */
+.progress { display: grid; grid-template-columns: repeat(24, 1fr); gap: 3px; margin: 1rem 0 .5rem; max-width: 36rem; }
+.progress i { height: 1.4rem; background: var(--frame); border: 1px solid var(--line); }
+.progress i.on { background: var(--marker); border-color: var(--ink); }
+.rules { list-style: none; padding: 0; margin: 1rem 0; max-width: 40rem; counter-reset: rule; }
+.rules li {
+  display: flex; gap: .9rem; align-items: baseline; padding: .7rem 0; border-bottom: 1px solid var(--line);
+  font: 400 1.12rem/1.45 var(--read);
+}
+.rules li span { flex: 1; }
+.rules button { font: 500 .85rem var(--display); background: none; border: 0; color: var(--soft); cursor: pointer; text-decoration: underline; padding: .2rem; }
+.rules button:hover { color: var(--redline); }
+.add-rule { display: flex; gap: .6rem; max-width: 40rem; }
+.note { max-width: 40rem; padding: 1rem 0; border-bottom: 1px solid var(--line); }
+.note a { font-weight: 600; text-decoration: none; }
+.note a:hover { text-decoration: underline; }
+.note p { margin: .3rem 0 0; font: 400 1.1rem/1.5 var(--read); white-space: pre-wrap; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; margin-top: 2.6rem; }
+.two > div > h2 { margin-bottom: .4rem; }
+.data { margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--line); }
+
+/* ---------- toast ---------- */
+.toast {
+  position: fixed; left: 50%; bottom: 5.2rem; transform: translate(-50%, 1rem);
+  background: var(--ink); color: var(--frame); padding: .65rem 1rem; border-radius: 8px;
+  font-weight: 500; font-size: .95rem; opacity: 0; pointer-events: none; transition: opacity .15s, transform .15s;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* ---------- small screens ---------- */
+@media (max-width: 760px) {
+  .bar { position: static; padding: .8rem 1rem; }
+  .tabs {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; gap: 0;
+    background: var(--frame); border-top: 1px solid var(--line);
+    padding: .35rem .35rem calc(.35rem + env(safe-area-inset-bottom));
+  }
+  .tabs a { flex: 1; text-align: center; padding: .75rem .2rem; font-size: .85rem; }
+  main { padding-top: 1.6rem; }
+  .today-grid, .two, .compare { grid-template-columns: 1fr; }
+  .today-grid { gap: 2rem; }
+  .thumbs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .thumb .card { aspect-ratio: 5 / 3; }
+  .recipe summary { grid-template-columns: 1fr auto; gap: .2rem 1rem; }
+  .recipe .stage { grid-column: 1 / -1; }
+  .recipe .body { padding-left: 1.2rem; }
+  .add-rule { flex-direction: column; }
+}
+@media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
